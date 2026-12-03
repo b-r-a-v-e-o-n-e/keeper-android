@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Why cleartext is allowed at all: the KEEPER NVR v0.6 speaks plain HTTP only (no TLS on port 17080).
+   * DIRECT: the user types any LAN IP / name; Android's config cannot list IP ranges, so a narrower domain-config
+     is impossible. The UI shows a permanent "unencrypted" warning for DIRECT over http (master prompt §4.3).
+   * Tor / Yggdrasil: the HTTP request is still "cleartext" to Android, but it travels inside the transport's own
+     end-to-end encryption, which also authenticates the server by its key.
+  User-added CAs are NOT trusted (an https reverse proxy must have a publicly valid certificate).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

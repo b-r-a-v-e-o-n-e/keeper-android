@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KEEPER</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_playback">Playback</string>
+    <string name="tab_cameras">Cameras</string>
+    <string name="tab_settings">Settings</string>
+    <string name="m0_placeholder">This screen arrives in milestone %1$s.</string>
+    <string name="m0_banner">KEEPER M0 – project skeleton. Not connected to any NVR yet.</string>
+</resources>

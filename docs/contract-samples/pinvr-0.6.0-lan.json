@@ -1,0 +1,1994 @@
+{
+ "samples": [
+  {
+   "label": "GET /setup/status",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "49"
+   },
+   "body": {
+    "initialized": false,
+    "setup_token_required": true
+   }
+  },
+  {
+   "label": "setup/admin bad token",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "27"
+   },
+   "body": {
+    "error": "bad_setup_token"
+   }
+  },
+  {
+   "label": "POST /setup/admin",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "165",
+    "set-cookie": "pinvr_sid=<redacted>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"
+   },
+   "body": {
+    "csrf": "<redacted>",
+    "user": {
+     "created_at": 1796323221,
+     "disabled": false,
+     "id": 1,
+     "language": "bg",
+     "role": "admin",
+     "theme": "auto",
+     "username": "admin"
+    }
+   }
+  },
+  {
+   "label": "POST /auth/login",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "165",
+    "set-cookie": "pinvr_sid=<redacted>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"
+   },
+   "body": {
+    "csrf": "<redacted>",
+    "user": {
+     "created_at": 1796323221,
+     "disabled": false,
+     "id": 1,
+     "language": "bg",
+     "role": "admin",
+     "theme": "auto",
+     "username": "admin"
+    }
+   }
+  },
+  {
+   "label": "GET /auth/me",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "184"
+   },
+   "body": {
+    "csrf": "<redacted>",
+    "two_factor": false,
+    "user": {
+     "created_at": 1796323221,
+     "disabled": false,
+     "id": 1,
+     "language": "bg",
+     "role": "admin",
+     "theme": "auto",
+     "username": "admin"
+    }
+   }
+  },
+  {
+   "label": "me without cookie",
+   "status": 401,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "unauthorized"
+   }
+  },
+  {
+   "label": "prefs without csrf",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "16"
+   },
+   "body": {
+    "error": "csrf"
+   }
+  },
+  {
+   "label": "prefs with foreign Origin",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "22"
+   },
+   "body": {
+    "error": "bad_origin"
+   }
+  },
+  {
+   "label": "PATCH /me/preferences",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "ok": true,
+    "saved": true
+   }
+  },
+  {
+   "label": "prefs invalid theme",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "22"
+   },
+   "body": {
+    "error": "validation"
+   }
+  },
+  {
+   "label": "GET /system/status",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "402"
+   },
+   "body": {
+    "intrusion": {
+     "active_bans": 0
+    },
+    "metrics": {
+     "cpu_cores": 2,
+     "cpu_percent": 2.3299999237060547,
+     "load": [
+      0.20999999344348907,
+      0.44999998807907104,
+      0.23999999463558197
+     ],
+     "mem_available_kb": 7625324,
+     "mem_total_kb": 8216220,
+     "swap_free_kb": 0,
+     "swap_total_kb": 0,
+     "temperature_c": null,
+     "uptime_secs": 437
+    },
+    "process_uptime_secs": 4,
+    "sd_warnings": [
+     "rootfs_writable",
+     "config_not_separate_partition",
+     "run_not_tmpfs"
+    ],
+    "sessions": 2
+   }
+  },
+  {
+   "label": "GET /system/about",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "618"
+   },
+   "body": {
+    "components": [
+     {
+      "id": "web",
+      "state": "available"
+     },
+     {
+      "id": "auth",
+      "state": "available"
+     },
+     {
+      "id": "intrusion",
+      "state": "available"
+     },
+     {
+      "id": "sd_protection",
+      "state": "available"
+     },
+     {
+      "id": "storage",
+      "state": "available"
+     },
+     {
+      "id": "cameras",
+      "state": "available"
+     },
+     {
+      "id": "streaming",
+      "state": "available"
+     },
+     {
+      "id": "recording",
+      "state": "available"
+     },
+     {
+      "id": "tor",
+      "state": "planned",
+      "target": "v0.9"
+     },
+     {
+      "id": "yggdrasil",
+      "state": "planned",
+      "target": "v0.9"
+     }
+    ],
+    "host": {
+     "arch": "x86_64",
+     "model": null,
+     "os": "Ubuntu 24.04.5 LTS",
+     "pi_family": null,
+     "pointer_width": 64,
+     "version": "0.6.0"
+    },
+    "lan_addresses": [
+     "192.0.2.2"
+    ],
+    "port": 17080,
+    "sd_state": "warnings",
+    "uptime_secs": 437
+   }
+  },
+  {
+   "label": "GET /system/sd-protection",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "708"
+   },
+   "body": {
+    "boot": null,
+    "config": {
+     "device": "/dev/vda",
+     "fstype": "ext4",
+     "mountpoint": "/",
+     "read_only": false
+    },
+    "config_db_size_bytes": 20480,
+    "config_dir": "/tmp/kv/cfg",
+    "config_mount_managed": false,
+    "last_config_save": 1796323221,
+    "overlay_root": false,
+    "ram_filesystems": [
+     {
+      "fstype": null,
+      "path": "/run",
+      "total_kb": 264212084,
+      "used_kb": 14810368
+     },
+     {
+      "fstype": null,
+      "path": "/tmp",
+      "total_kb": 264212084,
+      "used_kb": 14810368
+     },
+     {
+      "fstype": "tmpfs",
+      "path": "/dev/shm",
+      "total_kb": 8216220,
+      "used_kb": 16
+     }
+    ],
+    "rootfs": {
+     "device": "/dev/vda",
+     "fstype": "ext4",
+     "mountpoint": "/",
+     "read_only": false
+    },
+    "sd_device": null,
+    "sd_logical_bytes_written": null,
+    "swap_active": false,
+    "swap_devices": [],
+    "warnings": [
+     "rootfs_writable",
+     "config_not_separate_partition",
+     "run_not_tmpfs"
+    ]
+   }
+  },
+  {
+   "label": "GET /system/time",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "722"
+   },
+   "body": {
+    "can_set_clock": true,
+    "external_service": null,
+    "local": {
+     "abbreviation": "UTC",
+     "dst": false,
+     "utc_offset_secs": 0
+    },
+    "next_change": null,
+    "now": 1796323221,
+    "ntp": {
+     "delay_ms": null,
+     "error": "0.pool.ntp.org: dns: failed to lookup address information: Name or service not known; 1.pool.ntp.org: dns: failed to lookup address information: Name or service not known; 2.pool.ntp.org: dns: failed to lookup address information: Name or service not known",
+     "last_attempt": 1796323216,
+     "last_ok": null,
+     "offset_ms": null,
+     "samples": [],
+     "server": null,
+     "stepped": false,
+     "stratum": null,
+     "synced": false
+    },
+    "settings": {
+     "interval_min": 60,
+     "ntp_enabled": true,
+     "servers": [
+      "0.pool.ntp.org",
+      "1.pool.ntp.org",
+      "2.pool.ntp.org"
+     ],
+     "timezone": ""
+    },
+    "tz_env": null,
+    "tzdata": true
+   }
+  },
+  {
+   "label": "GET /system/watchdog",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "903"
+   },
+   "body": {
+    "checks": [
+     {
+      "detail": "CONFIG store readable",
+      "id": "config",
+      "state": "ok"
+     },
+     {
+      "detail": "clock plausible",
+      "id": "clock",
+      "state": "ok"
+     },
+     {
+      "detail": "93 % of memory available",
+      "id": "memory",
+      "state": "ok"
+     },
+     {
+      "detail": "no cameras configured",
+      "id": "cameras",
+      "state": "ok"
+     },
+     {
+      "detail": "no upload backlog",
+      "id": "uploads",
+      "state": "ok"
+     },
+     {
+      "detail": "no storage destination is enabled",
+      "id": "storage",
+      "state": "warn"
+     },
+     {
+      "detail": "0 % of the RAM disk used",
+      "id": "ram_buffer",
+      "state": "ok"
+     }
+    ],
+    "events": [
+     {
+      "at": 1796323216,
+      "level": "warn",
+      "what": "storage: warn - no storage destination is enabled"
+     }
+    ],
+    "hardware": {
+     "active": false,
+     "device_present": false,
+     "error": null
+    },
+    "healthy": true,
+    "heartbeat_age_s": 0,
+    "last_tick": 1796323216,
+    "settings": {
+     "enabled": true,
+     "exit_on_runtime_stall": true,
+     "hw_timeout_s": 15,
+     "hw_watchdog": false,
+     "restart_stalled_cameras": true,
+     "stall_secs": 30,
+     "temp_warn_c": 80.0
+    },
+    "systemd": {
+     "notify_socket": false,
+     "watchdog_usec": null
+    }
+   }
+  },
+  {
+   "label": "GET /recorder/status",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "95"
+   },
+   "body": {
+    "cameras": {},
+    "ffmpeg": true,
+    "max_ram_bytes": 201326592,
+    "runtime_error": null,
+    "write_target": null
+   }
+  },
+  {
+   "label": "GET /storage/status",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "47"
+   },
+   "body": {
+    "configured": 0,
+    "online": 0,
+    "write_target": null
+   }
+  },
+  {
+   "label": "GET /network/status",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "742"
+   },
+   "body": {
+    "lan_addresses": [
+     "192.0.2.2"
+    ],
+    "policy": {
+     "admin": {
+      "lan": true,
+      "tor": true,
+      "yggdrasil": true
+     },
+     "operator": {
+      "lan": true,
+      "tor": true,
+      "yggdrasil": true
+     },
+     "viewer": {
+      "lan": true,
+      "tor": true,
+      "yggdrasil": true
+     }
+    },
+    "port": 17080,
+    "tor": {
+     "available": false,
+     "settings": {
+      "enabled": false,
+      "virtual_port": 17080
+     },
+     "status": {
+      "binary": null,
+      "bootstrap": 0,
+      "error": null,
+      "identity_saved": false,
+      "onion": null,
+      "started": null,
+      "state": "stopped"
+     },
+     "url": null
+    },
+    "yggdrasil": {
+     "available": false,
+     "health": {},
+     "settings": {
+      "enabled": false,
+      "if_name": "auto",
+      "max_bootstrap": 3,
+      "multicast": true,
+      "peers": []
+     },
+     "status": {
+      "active_peers": 0,
+      "address": null,
+      "binary": null,
+      "error": null,
+      "identity_saved": false,
+      "peers": [],
+      "public_key": null,
+      "started": null,
+      "state": "stopped",
+      "subnet": null,
+      "tun": false
+     },
+     "url": null
+    }
+   }
+  },
+  {
+   "label": "GET /network/diagnostics",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "466"
+   },
+   "body": {
+    "lan": {
+     "addresses": [
+      "192.0.2.2"
+     ],
+     "port": 17080
+    },
+    "tor": {
+     "binary": null,
+     "bootstrap": 0,
+     "error": null,
+     "identity_saved": false,
+     "local_target": "127.0.0.1:17081",
+     "log": [],
+     "note": "bootstrap 100% means Tor is connected; PiNVR cannot verify from the inside that the onion service is reachable from the Internet",
+     "onion": null,
+     "state": "stopped"
+    },
+    "yggdrasil": {
+     "active_peers": 0,
+     "address": null,
+     "binary": null,
+     "error": null,
+     "identity_saved": false,
+     "log": [],
+     "state": "stopped",
+     "tun": false
+    }
+   }
+  },
+  {
+   "label": "GET /system/network",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "245"
+   },
+   "body": {
+    "can_configure": true,
+    "config": {
+     "hostname": null,
+     "interfaces": {}
+    },
+    "confirm_secs": 20,
+    "dhcp_client": false,
+    "dns": [
+     "8.8.8.8",
+     "8.8.4.4"
+    ],
+    "error": "ip_missing",
+    "external_manager": null,
+    "hostname": "vm",
+    "interfaces": [],
+    "log": [],
+    "pending": null,
+    "tool": false
+   }
+  },
+  {
+   "label": "GET /network/restream",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "242"
+   },
+   "body": {
+    "has_password": false,
+    "max_clients": 16,
+    "realm": "KEEPER",
+    "settings": {
+     "auth_required": true,
+     "bind": "0.0.0.0",
+     "cameras": [],
+     "enabled": false,
+     "ha1": "",
+     "port": 8554,
+     "username": "stream"
+    },
+    "status": {
+     "clients": [],
+     "error": null,
+     "feeds": [],
+     "listening": null
+    }
+   }
+  },
+  {
+   "label": "GET /security/intrusion",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "342"
+   },
+   "body": {
+    "allow": [],
+    "block": [],
+    "enabled": true,
+    "policy": {
+     "ban_secs": [
+      900,
+      3600,
+      86400
+     ],
+     "max_failures": 5,
+     "window_secs": 600
+    },
+    "snapshot": {
+     "active_bans": [],
+     "history": [],
+     "recent_attempts": [
+      {
+       "ip": "127.0.0.1",
+       "ok": true,
+       "ts": 1796323221,
+       "username": "admin"
+      },
+      {
+       "ip": "127.0.0.1",
+       "ok": false,
+       "ts": 1796323221,
+       "username": "setup"
+      }
+     ],
+     "tracked_ips": 1
+    },
+    "your_ip": "127.0.0.1"
+   }
+  },
+  {
+   "label": "GET /sessions",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "186"
+   },
+   "body": {
+    "sessions": [
+     {
+      "created": 1796323221,
+      "ip": "127.0.0.1",
+      "role": "admin",
+      "user_id": 1,
+      "username": "admin"
+     },
+     {
+      "created": 1796323221,
+      "ip": "127.0.0.1",
+      "role": "admin",
+      "user_id": 1,
+      "username": "admin"
+     }
+    ]
+   }
+  },
+  {
+   "label": "GET /me/2fa",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "51"
+   },
+   "body": {
+    "enabled": false,
+    "pending": false,
+    "recovery_left": 0
+   }
+  },
+  {
+   "label": "GET /storage/destinations",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "19"
+   },
+   "body": {
+    "destinations": []
+   }
+  },
+  {
+   "label": "GET /users",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "160"
+   },
+   "body": {
+    "users": [
+     {
+      "cameras": null,
+      "created_at": 1796323221,
+      "disabled": false,
+      "id": 1,
+      "language": "bg",
+      "role": "admin",
+      "theme": "dark",
+      "two_factor": false,
+      "username": "admin"
+     }
+    ]
+   }
+  },
+  {
+   "label": "GET /motion/events",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "31"
+   },
+   "body": {
+    "events": [],
+    "note": "ram_only"
+   }
+  },
+  {
+   "label": "GET /system/timezones",
+   "status": 200,
+   "body": {
+    "zones": [
+     "Africa/Abidjan",
+     "Africa/Accra",
+     "Africa/Addis_Ababa",
+     "Africa/Algiers",
+     "Africa/Asmara",
+     "..."
+    ],
+    "count": 598
+   }
+  },
+  {
+   "label": "qr tor (tor off)",
+   "status": 404,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "22"
+   },
+   "body": {
+    "error": "no_address"
+   }
+  },
+  {
+   "label": "POST /storage/destinations",
+   "status": 201,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "315"
+   },
+   "body": {
+    "destination": {
+     "domain": "",
+     "enabled": true,
+     "ftps_mode": "",
+     "has_ca": false,
+     "has_password": false,
+     "has_private_key": false,
+     "host": "",
+     "host_key": "",
+     "id": "f78bcdfd",
+     "insecure": false,
+     "name": "local",
+     "path": "/tmp/kv/rec",
+     "port": null,
+     "protocol": "dir",
+     "role": "primary",
+     "subdir": "",
+     "tls_verify": true,
+     "username": "",
+     "version": ""
+    }
+   }
+  },
+  {
+   "label": "POST /cameras",
+   "status": 201,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "493"
+   },
+   "body": {
+    "camera": {
+     "enabled": true,
+     "has_password": true,
+     "id": "cdb2e888",
+     "kind": "rtsp",
+     "motion": {
+      "cooldown_s": 5,
+      "enabled": false,
+      "min_area": 0.5,
+      "min_duration_ms": 500,
+      "post_s": 10,
+      "pre_s": 5,
+      "sensitivity": 50,
+      "zones": []
+     },
+     "name": "Gate H264",
+     "onvif_endpoint": "",
+     "record": true,
+     "record_mode": "continuous",
+     "retention_days": 7,
+     "rtsp_transport": "auto",
+     "schedule": [],
+     "segment_secs": 10,
+     "snapshot_url": "",
+     "sub_url": "",
+     "transcode": {
+      "enabled": false,
+      "profile": "balanced"
+     },
+     "url": "rtsp://127.0.0.1:8554/live",
+     "username": "u"
+    }
+   }
+  },
+  {
+   "label": "create H.265 camera",
+   "status": 201,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "493"
+   },
+   "body": {
+    "camera": {
+     "enabled": true,
+     "has_password": false,
+     "id": "aadf8201",
+     "kind": "rtsp",
+     "motion": {
+      "cooldown_s": 5,
+      "enabled": false,
+      "min_area": 0.5,
+      "min_duration_ms": 500,
+      "post_s": 10,
+      "pre_s": 5,
+      "sensitivity": 50,
+      "zones": []
+     },
+     "name": "Yard H265",
+     "onvif_endpoint": "",
+     "record": true,
+     "record_mode": "continuous",
+     "retention_days": 7,
+     "rtsp_transport": "auto",
+     "schedule": [],
+     "segment_secs": 10,
+     "snapshot_url": "",
+     "sub_url": "",
+     "transcode": {
+      "enabled": false,
+      "profile": "balanced"
+     },
+     "url": "rtsp://127.0.0.1:8555/live",
+     "username": ""
+    }
+   }
+  },
+  {
+   "label": "create camera bad transcode profile",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "22"
+   },
+   "body": {
+    "error": "validation"
+   }
+  },
+  {
+   "label": "create camera credentials in url",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "31"
+   },
+   "body": {
+    "error": "url_has_credentials"
+   }
+  },
+  {
+   "label": "GET /cameras",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "1949"
+   },
+   "body": {
+    "cameras": [
+     {
+      "access": true,
+      "camera": {
+       "enabled": true,
+       "has_password": true,
+       "id": "cdb2e888",
+       "kind": "rtsp",
+       "motion": {
+        "cooldown_s": 5,
+        "enabled": false,
+        "min_area": 0.5,
+        "min_duration_ms": 500,
+        "post_s": 10,
+        "pre_s": 5,
+        "sensitivity": 50,
+        "zones": []
+       },
+       "name": "Gate H264",
+       "onvif_endpoint": "",
+       "record": true,
+       "record_mode": "continuous",
+       "retention_days": 7,
+       "rtsp_transport": "auto",
+       "schedule": [],
+       "segment_secs": 10,
+       "snapshot_url": "",
+       "sub_url": "",
+       "transcode": {
+        "enabled": false,
+        "profile": "balanced"
+       },
+       "url": "rtsp://127.0.0.1:8554/live",
+       "username": "u"
+      },
+      "mode_now": "continuous",
+      "motion": null,
+      "status": {
+       "bitrate_kbps": null,
+       "browser_playable": true,
+       "bytes_uploaded": 1446538,
+       "dropped_segments": 0,
+       "error": null,
+       "gaps": 0,
+       "last_gap": null,
+       "last_upload": 1796323261,
+       "last_upload_error": null,
+       "live": true,
+       "no_storage_reason": null,
+       "out_time_secs": 43.0,
+       "ram_buffer_bytes": 28,
+       "recording": true,
+       "restarts": 0,
+       "segments_uploaded": 4,
+       "since": 1796323225,
+       "state": "online",
+       "transcoding": false,
+       "upload_target": "local",
+       "video_codec": "h264"
+      }
+     },
+     {
+      "access": true,
+      "camera": {
+       "enabled": true,
+       "has_password": false,
+       "id": "aadf8201",
+       "kind": "rtsp",
+       "motion": {
+        "cooldown_s": 5,
+        "enabled": false,
+        "min_area": 0.5,
+        "min_duration_ms": 500,
+        "post_s": 10,
+        "pre_s": 5,
+        "sensitivity": 50,
+        "zones": []
+       },
+       "name": "Yard H265",
+       "onvif_endpoint": "",
+       "record": true,
+       "record_mode": "continuous",
+       "retention_days": 7,
+       "rtsp_transport": "auto",
+       "schedule": [],
+       "segment_secs": 10,
+       "snapshot_url": "",
+       "sub_url": "",
+       "transcode": {
+        "enabled": false,
+        "profile": "balanced"
+       },
+       "url": "rtsp://127.0.0.1:8555/live",
+       "username": ""
+      },
+      "mode_now": "continuous",
+      "motion": null,
+      "status": {
+       "bitrate_kbps": null,
+       "browser_playable": false,
+       "bytes_uploaded": 392679,
+       "dropped_segments": 0,
+       "error": null,
+       "gaps": 0,
+       "last_gap": null,
+       "last_upload": 1796323261,
+       "last_upload_error": null,
+       "live": true,
+       "no_storage_reason": null,
+       "out_time_secs": 43.4,
+       "ram_buffer_bytes": 28,
+       "recording": true,
+       "restarts": 0,
+       "segments_uploaded": 4,
+       "since": 1796323224,
+       "state": "online",
+       "transcoding": false,
+       "upload_target": "local",
+       "video_codec": "hevc"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "label": "live playlist",
+   "status": 200,
+   "headers": {
+    "content-type": "application/vnd.apple.mpegurl",
+    "content-length": "270"
+   },
+   "body": "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:15\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXTINF:2.000000,\ns00015.ts\n#EXTINF:2.000000,\ns00016.ts\n#EXTINF:2.000000,\ns00017.ts\n#EXTINF:2.000000,\ns00018.ts\n#EXTINF:2.000000,\ns00019.ts\n#EXTINF:2.000000,\ns00020.ts\n"
+  },
+  {
+   "label": "live segment",
+   "status": 200,
+   "headers": {
+    "content-type": "video/mp2t",
+    "content-length": "86480"
+   },
+   "body": "<86480 bytes>"
+  },
+  {
+   "label": "live playlist H.265 no transcode",
+   "status": 200,
+   "headers": {
+    "content-type": "application/vnd.apple.mpegurl",
+    "content-length": "270"
+   },
+   "body": "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:15\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXTINF:2.000000,\ns00015.ts\n#EXTINF:2.000000,\ns00016.ts\n#EXTINF:2.000000,\ns00017.ts\n#EXTINF:2.000000,\ns00018.ts\n#EXTINF:2.000000,\ns00019.ts\n#EXTINF:2.000000,\ns00020.ts\n"
+  },
+  {
+   "label": "snapshot",
+   "status": 200,
+   "headers": {
+    "content-type": "image/jpeg",
+    "content-length": "10612"
+   },
+   "body": "<10612 bytes>"
+  },
+  {
+   "label": "GET /cameras/cdb2e888/recordings?date=2026-12-03",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "710"
+   },
+   "body": {
+    "date": "2026-12-03",
+    "segments": [
+     {
+      "destination": "local",
+      "end": 1796323230,
+      "name": "20261203_184024_184030.mp4",
+      "path": "cdb2e888/2026/12/03/18/20261203_184024_184030.mp4",
+      "size": 277623,
+      "start": 1796323224
+     },
+     {
+      "destination": "local",
+      "end": 1796323240,
+      "name": "20261203_184030_184040.mp4",
+      "path": "cdb2e888/2026/12/03/18/20261203_184030_184040.mp4",
+      "size": 390958,
+      "start": 1796323230
+     },
+     {
+      "destination": "local",
+      "end": 1796323250,
+      "name": "20261203_184040_184050.mp4",
+      "path": "cdb2e888/2026/12/03/18/20261203_184040_184050.mp4",
+      "size": 388753,
+      "start": 1796323240
+     },
+     {
+      "destination": "local",
+      "end": 1796323260,
+      "name": "20261203_184050_184100.mp4",
+      "path": "cdb2e888/2026/12/03/18/20261203_184050_184100.mp4",
+      "size": 389204,
+      "start": 1796323250
+     }
+    ]
+   }
+  },
+  {
+   "label": "recording file no Range",
+   "status": 200,
+   "headers": {
+    "content-type": "video/mp4",
+    "accept-ranges": "bytes",
+    "content-length": "277623"
+   },
+   "body": "<277623 bytes>"
+  },
+  {
+   "label": "recording file Range bytes=0-",
+   "status": 200,
+   "headers": {
+    "content-type": "video/mp4",
+    "accept-ranges": "bytes",
+    "content-length": "277623"
+   },
+   "body": "<277623 bytes>"
+  },
+  {
+   "label": "recording file Range bytes=100-199",
+   "status": 206,
+   "headers": {
+    "content-type": "video/mp4",
+    "content-range": "bytes 100-199/277623",
+    "accept-ranges": "bytes",
+    "content-length": "100"
+   },
+   "body": "<100 bytes>"
+  },
+  {
+   "label": "GET /cameras/{id}/activity",
+   "status": 200,
+   "body": {
+    "date": "2026-12-03",
+    "known": 0,
+    "step": 30,
+    "values": "[2880 x (null|0..254)]"
+   }
+  },
+  {
+   "label": "GET /cameras/cdb2e888/motion",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "195"
+   },
+   "body": {
+    "config": {
+     "cooldown_s": 5,
+     "enabled": false,
+     "min_area": 0.5,
+     "min_duration_ms": 500,
+     "post_s": 10,
+     "pre_s": 5,
+     "sensitivity": 50,
+     "zones": []
+    },
+    "events": [],
+    "mode_now": "continuous",
+    "needed": false,
+    "status": null
+   }
+  },
+  {
+   "label": "GET /cameras/cdb2e888/export/plan?from=1796323164&to=1796323260",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "135"
+   },
+   "body": {
+    "bytes": 1446538,
+    "covered_secs": 36,
+    "gaps": [
+     {
+      "from": 1796323164,
+      "to": 1796323224
+     }
+    ],
+    "max_span_secs": 86400,
+    "requested_secs": 96,
+    "segments": 4
+   }
+  },
+  {
+   "label": "export stream",
+   "status": 200,
+   "headers": {
+    "content-type": "video/mp4",
+    "content-disposition": "attachment; filename=\"keeper_Gate_H264_20261203_184024-184100.mp4\""
+   },
+   "body": "<1447754 bytes>"
+  },
+  {
+   "label": "export plan > 24 h",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "25"
+   },
+   "body": {
+    "error": "invalid_range"
+   }
+  },
+  {
+   "label": "POST /users",
+   "status": 201,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "126"
+   },
+   "body": {
+    "user": {
+     "created_at": 1796323266,
+     "disabled": false,
+     "id": 2,
+     "language": "en",
+     "role": "viewer",
+     "theme": "auto",
+     "username": "viewer1"
+    }
+   }
+  },
+  {
+   "label": "create user invalid",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "28"
+   },
+   "body": {
+    "error": "invalid_username"
+   }
+  },
+  {
+   "label": "PUT /users/2/access",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "cameras": [
+     "cdb2e888"
+    ]
+   }
+  },
+  {
+   "label": "login viewer",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "168",
+    "set-cookie": "pinvr_sid=<redacted>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"
+   },
+   "body": {
+    "csrf": "<redacted>",
+    "user": {
+     "created_at": 1796323266,
+     "disabled": false,
+     "id": 2,
+     "language": "en",
+     "role": "viewer",
+     "theme": "auto",
+     "username": "viewer1"
+    }
+   }
+  },
+  {
+   "label": "cameras as restricted viewer",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "1060"
+   },
+   "body": {
+    "cameras": [
+     {
+      "access": true,
+      "camera": {
+       "enabled": true,
+       "has_password": true,
+       "id": "cdb2e888",
+       "kind": "rtsp",
+       "motion": {
+        "cooldown_s": 5,
+        "enabled": false,
+        "min_area": 0.5,
+        "min_duration_ms": 500,
+        "post_s": 10,
+        "pre_s": 5,
+        "sensitivity": 50,
+        "zones": []
+       },
+       "name": "Gate H264",
+       "onvif_endpoint": "",
+       "record": true,
+       "record_mode": "continuous",
+       "retention_days": 7,
+       "rtsp_transport": "auto",
+       "schedule": [],
+       "segment_secs": 10,
+       "snapshot_url": "",
+       "sub_url": "",
+       "transcode": {
+        "enabled": false,
+        "profile": "balanced"
+       },
+       "url": "rtsp://127.0.0.1:8554/live",
+       "username": "u"
+      },
+      "mode_now": "continuous",
+      "motion": null,
+      "status": {
+       "bitrate_kbps": null,
+       "browser_playable": true,
+       "bytes_uploaded": 1446538,
+       "dropped_segments": 0,
+       "error": null,
+       "gaps": 0,
+       "last_gap": null,
+       "last_upload": 1796323261,
+       "last_upload_error": null,
+       "live": true,
+       "no_storage_reason": null,
+       "out_time_secs": 43.52,
+       "ram_buffer_bytes": 28,
+       "recording": true,
+       "restarts": 0,
+       "segments_uploaded": 4,
+       "since": 1796323225,
+       "state": "online",
+       "transcoding": false,
+       "upload_target": "local",
+       "video_codec": "h264"
+      }
+     },
+     {
+      "access": false,
+      "camera": {
+       "enabled": true,
+       "id": "aadf8201",
+       "name": "Yard H265"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "label": "snapshot no access",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "21"
+   },
+   "body": {
+    "error": "no_access"
+   }
+  },
+  {
+   "label": "users as viewer",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "21"
+   },
+   "body": {
+    "error": "forbidden"
+   }
+  },
+  {
+   "label": "qr as viewer",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "21"
+   },
+   "body": {
+    "error": "forbidden"
+   }
+  },
+  {
+   "label": "POST /me/2fa/setup",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "18997"
+   },
+   "body": {
+    "secret": "<redacted>",
+    "uri": "otpauth://totp/KEEPER:viewer1?secret=<secret>&issuer=KEEPER&algorithm=SHA1&digits=6&period=30",
+    "qr_svg": "<svg ...>"
+   }
+  },
+  {
+   "label": "2fa enable wrong code",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "invalid_code"
+   }
+  },
+  {
+   "label": "POST /me/2fa/enable",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "255"
+   },
+   "body": {
+    "enabled": true,
+    "recovery_codes": [
+     "XXXX-XXXX-XXXX-XXXX",
+     "... (10)"
+    ]
+   }
+  },
+  {
+   "label": "login with 2fa",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "64"
+   },
+   "body": {
+    "challenge": "<redacted>",
+    "need_2fa": true
+   }
+  },
+  {
+   "label": "2fa wrong code",
+   "status": 401,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "invalid_code"
+   }
+  },
+  {
+   "label": "2fa ok",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "168",
+    "set-cookie": "pinvr_sid=<redacted>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"
+   },
+   "body": {
+    "csrf": "<redacted>",
+    "user": {
+     "created_at": 1796323266,
+     "disabled": false,
+     "id": 2,
+     "language": "en",
+     "role": "viewer",
+     "theme": "auto",
+     "username": "viewer1"
+    }
+   }
+  },
+  {
+   "label": "2fa challenge reuse",
+   "status": 401,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "invalid_code"
+   }
+  },
+  {
+   "label": "PUT /network/policy",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "11"
+   },
+   "body": {
+    "ok": true
+   }
+  },
+  {
+   "label": "me with network_denied",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "26"
+   },
+   "body": {
+    "error": "network_denied"
+   }
+  },
+  {
+   "label": "login network_denied (password ok)",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "26"
+   },
+   "body": {
+    "error": "network_denied"
+   }
+  },
+  {
+   "label": "policy admin lan off",
+   "status": 400,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "self_lockout"
+   }
+  },
+  {
+   "label": "logout without csrf",
+   "status": 403,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "16"
+   },
+   "body": {
+    "error": "csrf"
+   }
+  },
+  {
+   "label": "bad login #5",
+   "status": 429,
+   "headers": {
+    "content-type": "application/json",
+    "retry-after": "899",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "rate_limited"
+   }
+  },
+  {
+   "label": "bad login #6",
+   "status": 429,
+   "headers": {
+    "content-type": "application/json",
+    "retry-after": "899",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "rate_limited"
+   }
+  },
+  {
+   "label": "bad login #7",
+   "status": 429,
+   "headers": {
+    "content-type": "application/json",
+    "retry-after": "899",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "rate_limited"
+   }
+  },
+  {
+   "label": "good login while banned",
+   "status": 429,
+   "headers": {
+    "content-type": "application/json",
+    "retry-after": "899",
+    "content-length": "24"
+   },
+   "body": {
+    "error": "rate_limited"
+   }
+  },
+  {
+   "label": "existing session while banned",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "content-length": "184"
+   },
+   "body": {
+    "csrf": "<redacted>",
+    "two_factor": false,
+    "user": {
+     "created_at": 1796323221,
+     "disabled": false,
+     "id": 1,
+     "language": "bg",
+     "role": "admin",
+     "theme": "dark",
+     "username": "admin"
+    }
+   }
+  }
+ ],
+ "checks": [
+  {
+   "check": "setup/status public, initialized=false",
+   "ok": true,
+   "detail": "{'initialized': False, 'setup_token_required': True}"
+  },
+  {
+   "check": "setup/admin bad token -> 403 bad_setup_token",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "setup/admin -> 200 + cookie + {user,csrf}",
+   "ok": true,
+   "detail": "200"
+  },
+  {
+   "check": "login -> cookie pinvr_sid HttpOnly SameSite=Strict",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "login body has user.role",
+   "ok": true,
+   "detail": "{\"created_at\": 1796323221, \"disabled\": false, \"id\": 1, \"language\": \"bg\", \"role\": \"admin\", \"theme\": \"auto\", \"username\": \"admin\"}"
+  },
+  {
+   "check": "me -> user, csrf, two_factor",
+   "ok": true,
+   "detail": "csrf,two_factor,user"
+  },
+  {
+   "check": "me csrf equals login csrf",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "me without cookie -> 401 unauthorized",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "non-GET without X-CSRF-Token -> 403 csrf",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "foreign Origin -> 403 bad_origin",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "prefs with csrf, no Origin -> ok",
+   "ok": true,
+   "detail": "{'ok': True, 'saved': True}"
+  },
+  {
+   "check": "prefs invalid theme -> 400 validation",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /system/status -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /system/about -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /system/sd-protection -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /system/time -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /system/watchdog -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /recorder/status -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /storage/status -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /network/status -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /network/diagnostics -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /system/network -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /network/restream -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /security/intrusion -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /sessions -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /me/2fa -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /storage/destinations -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /users -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "GET /motion/events -> 200",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "network/qr with no address -> 404 no_address",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "system/about has no version field",
+   "ok": true,
+   "detail": "components,host,lan_addresses,port,sd_state,uptime_secs"
+  },
+  {
+   "check": "system/about host keys",
+   "ok": true,
+   "detail": "arch,model,os,pi_family,pointer_width,version"
+  },
+  {
+   "check": "create dir destination -> 201",
+   "ok": true,
+   "detail": "{\"destination\": {\"domain\": \"\", \"enabled\": true, \"ftps_mode\": \"\", \"has_ca\": false, \"has_password\": false, \"has_private_key\": false, \"host\": \"\", \"host_key\": \"\", \"id\": \"f78bcdfd\", \"insecure\": false, \"nam"
+  },
+  {
+   "check": "create camera -> 201, password hidden",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "unknown transcode profile -> 400 validation",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "credentials in URL -> 400 url_has_credentials",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "cameras list item keys",
+   "ok": true,
+   "detail": "access,camera,mode_now,motion,status"
+  },
+  {
+   "check": "H.264 camera online+live+browser_playable",
+   "ok": true,
+   "detail": "state=online codec=h264"
+  },
+  {
+   "check": "H.265 camera: browser_playable=false, live=?",
+   "ok": true,
+   "detail": "state=online codec=hevc live=True"
+  },
+  {
+   "check": "live m3u8 served, content-type mpegurl",
+   "ok": true,
+   "detail": "#EXTM3U | #EXT-X-VERSION:6 | #EXT-X-TARGETDURATION:2 | #EXT-X-MEDIA-SEQUENCE:15 | #EXT-X-INDEPENDENT-SEGMENTS | #EXTINF:2.000000, | s00015.ts | #EXTINF:2.000000, | s00016.ts | #EXTINF:2.000000, | s000"
+  },
+  {
+   "check": "live .ts segment relative URI served",
+   "ok": true,
+   "detail": "uri=s00015.ts 86480 bytes"
+  },
+  {
+   "check": "H.265 without transcode: live playlist",
+   "ok": true,
+   "detail": "status=200"
+  },
+  {
+   "check": "snapshot -> image/jpeg",
+   "ok": true,
+   "detail": "10612 bytes"
+  },
+  {
+   "check": "recordings list has segments",
+   "ok": true,
+   "detail": "4 segments; keys=destination,end,name,path,size,start"
+  },
+  {
+   "check": "recording file without Range -> 200 video/mp4",
+   "ok": true,
+   "detail": "len=277623 size=277623"
+  },
+  {
+   "check": "Range bytes=0- (small file) -> 200 full (not 206)",
+   "ok": true,
+   "detail": "status=200 cr=None"
+  },
+  {
+   "check": "Range bytes=100-199 -> 206 + Content-Range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "activity: 2880 values, step 30",
+   "ok": true,
+   "detail": "known=0"
+  },
+  {
+   "check": "motion state keys",
+   "ok": true,
+   "detail": "config,events,mode_now,needed,status"
+  },
+  {
+   "check": "export plan keys + leading gap",
+   "ok": true,
+   "detail": "{\"bytes\": 1446538, \"covered_secs\": 36, \"gaps\": [{\"from\": 1796323164, \"to\": 1796323224}], \"max_span_secs\": 86400, \"requested_secs\": 96, \"segments\": 4}"
+  },
+  {
+   "check": "export -> 200 video/mp4 attachment, no content-length",
+   "ok": true,
+   "detail": "1447754 bytes, cd=attachment; filename=\"keeper_Gate_H264_20261203_184024-184100.mp4\""
+  },
+  {
+   "check": "export body is fragmented MP4 (ftyp...moof)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "export plan > 24 h -> 400 invalid_range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "create viewer -> 201",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "invalid username -> 400 invalid_username",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "set access -> echoes list",
+   "ok": true,
+   "detail": "{'cameras': ['cdb2e888']}"
+  },
+  {
+   "check": "hidden camera -> {camera:{id,name,enabled}, access:false}",
+   "ok": true,
+   "detail": "[{\"access\": false, \"camera\": {\"enabled\": true, \"id\": \"aadf8201\", \"name\": \"Yard H265\"}}]"
+  },
+  {
+   "check": "no access camera -> 403 no_access",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "admin endpoint as viewer -> 403 forbidden",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "network/qr as viewer -> 403 (operator+)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "2fa setup -> secret, uri otpauth://, qr_svg",
+   "ok": true,
+   "detail": "otpauth://totp/KEEPER:viewer1?secret=<secret>&issuer=KEEPER&algorithm=SHA1&digits=6&period=30"
+  },
+  {
+   "check": "2fa enable wrong code -> 400 invalid_code",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "2fa enable -> 10 recovery codes XXXX-XXXX-XXXX-XXXX",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "login with 2FA -> {need_2fa, challenge}, no cookie",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "2fa wrong code -> 401 invalid_code (NOT 400)",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "check": "2fa correct -> cookie + {user,csrf}",
+   "ok": true,
+   "detail": "200"
+  },
+  {
+   "check": "challenge is single use -> 401 invalid_code",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "open session after policy change -> 403 network_denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "login with right password but denied network -> 403 network_denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "policy admin.lan=false -> 400 self_lockout",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "logout needs csrf too",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "bad login -> 401 invalid_credentials, then 429 rate_limited + Retry-After",
+   "ok": true,
+   "detail": "[(401, 'invalid_credentials', None), (401, 'invalid_credentials', None), (401, 'invalid_credentials', None), (401, 'invalid_credentials', None), (429, 'rate_limited', '899'), (429, 'rate_limited', '899'), (429, 'rate_limited', '899')]"
+  },
+  {
+   "check": "correct password while IP banned -> still 429",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "existing session keeps working while IP is banned",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

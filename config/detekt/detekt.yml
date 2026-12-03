@@ -1,0 +1,20 @@
+build:
+  maxIssues: 0
+complexity:
+  LongMethod:
+    threshold: 80
+  CyclomaticComplexMethod:
+    threshold: 25
+  TooManyFunctions:
+    active: false
+  LongParameterList:
+    constructorThreshold: 10
+style:
+  MagicNumber:
+    active: false   # protocol constants (ports, 2880 buckets, 336 cells) read better inline with a comment
+  MaxLineLength:
+    maxLineLength: 140
+  ReturnCount:
+    max: 6
+  WildcardImport:
+    active: true

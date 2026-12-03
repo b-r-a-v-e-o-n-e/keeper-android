@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KEEPER</string>
+    <string name="tab_home">Начало</string>
+    <string name="tab_live">На живо</string>
+    <string name="tab_playback">Записи</string>
+    <string name="tab_cameras">Камери</string>
+    <string name="tab_settings">Настройки</string>
+    <string name="m0_placeholder">Този екран идва в етап %1$s.</string>
+    <string name="m0_banner">KEEPER M0 – скелет на проекта. Още не се свързва с NVR.</string>
+</resources>

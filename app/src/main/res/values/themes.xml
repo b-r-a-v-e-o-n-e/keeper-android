@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme only; everything visible is Compose Material 3 (ui/theme/Theme.kt). -->
+    <style name="Theme.Keeper" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF1B1E21</item>
+        <item name="android:statusBarColor">#FF121416</item>
+        <item name="android:navigationBarColor">#FF121416</item>
+    </style>
+</resources>
