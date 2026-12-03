@@ -36,7 +36,7 @@ class WeekSchedule private constructor(private val cells: ByteArray) {
 
     operator fun get(day: DayOfWeek, halfHour: Int): Byte = cells[index(day, halfHour)]
 
-    /** Paint a rectangle of the grid (drag gesture): days [d0..d1], half hours [h0..h1], inclusive, any order. */
+    /** Paints a rectangle of the grid (drag gesture): days d0 to d1 and half hours h0 to h1, inclusive, in any order. */
     fun paint(d0: DayOfWeek, h0: Int, d1: DayOfWeek, h1: Int, mode: Byte): WeekSchedule {
         require(mode in OFF..MOTION)
         val out = cells.copyOf()

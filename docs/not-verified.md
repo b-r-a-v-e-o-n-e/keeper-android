@@ -4,7 +4,7 @@
 
 | Нещо | Статус | Как да се провери |
 |---|---|---|
-| Gradle сборка на целия проект (`:core`, `:transport`, `:app`) | **не е пускана**. Wrapper-ът (Gradle 9.4.1) е генериран офлайн, без да се проверява URL-ът на дистрибуцията | GitHub Actions (`ci.yml`) или `./gradlew :core:test :app:assembleDebug` |
+| Gradle сборка на целия проект (`:core`, `:transport`, `:app`) | **не е пускана**. Wrapper-ът (Gradle 9.4.1) е генериран офлайн, без да се проверява URL-ът на дистрибуцията | GitHub Actions (`main.yml`) или `./gradlew :core:test :app:assembleDebug` |
 | Версиите в `gradle/libs.versions.toml` | AGP 9.2.1, Kotlin 2.3.20, Compose BOM 2026.08.00, Media3 1.9.0, OkHttp 5.4.0 и tor-android 0.4.8.17.2 са сверени с публичните release notes. Останалите са отбелязани `unverified` | първият Gradle sync |
 | `:transport` (`Transports.kt`) и `:app` (Compose shell) | **никога не са компилирани** (няма OkHttp/AndroidX в средата) | горното |
 | ktlint/detekt | **не са пускани**. Gradle плъгините им са махнати от сборката, за да не я блокират. Ktlint върви като CLI в CI (неблокиращо), detekt е изключен | job `ktlint` в CI |
