@@ -46,8 +46,17 @@ android {
 
 // Embedded Yggdrasil node, built from ../yggmobile with gomobile (scripts/build-yggmobile.sh, done by CI).
 val yggAar = rootProject.file("app/libs/yggmobile.aar")
-if (!yggAar.exists()) {
-    throw GradleException("app/libs/yggmobile.aar is missing: run scripts/build-yggmobile.sh (needs Go + Android NDK) - see README")
+// Checked only when an app task actually runs, so `:core:test` works without the AAR.
+tasks.named("preBuild") {
+    val aar = yggAar
+    doFirst {
+        if (!aar.exists()) {
+            throw GradleException(
+                "app/libs/yggmobile.aar is missing: run scripts/build-yggmobile.sh (needs Go + Android NDK) - see README. " +
+                    "In GitHub Actions this means .github/workflows/main.yml is an old version without the Yggdrasil step.",
+            )
+        }
+    }
 }
 
 dependencies {
