@@ -54,3 +54,8 @@
 - The Files tab lists only files this app created (MediaStore without extra permissions). After a reinstall older files are not listed.
 - Not taken over from the reference app because the NVR has no API for it: talk-back (Talk), recording the live view on the phone (Record), PTZ (Console), camera reboot / factory reset / firmware.
 - Built-in Yggdrasil peers (`Peers.DEFAULTS`, 11 URIs chosen by the project owner): used until the user edits the peer list; a phone that already has a saved list keeps it and can merge them with "Add the built-in peers". All 11 pass `Peers.isValid` (unit test); whether they are online is not checked by the app.
+
+## m4.8
+
+- Icon set reduced to the symbols seen in the owner's reference screenshots, redrawn in code (not copied). Settings lists have no icons. Not run on a phone.
+- Screenshots: FLAG_SECURE is now reference-counted (overlapping secure screens could not leave it on) and Profile has "Allow screenshots everywhere" (off by default). Which screen blocked the user's screenshots was not identified; the secure screens are the add/edit-NVR form (incl. QR scanner), the sign-in dialog, the NVR profile (password/2FA), user editing and the NVR network identity screens.

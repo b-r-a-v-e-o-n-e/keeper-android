@@ -51,6 +51,8 @@ fun ProfileTab(onTheme: (String) -> Unit, onLang: (String) -> Unit) {
     var lang by remember { mutableStateOf(Keeper.prefs.language) }
     var lock by remember { mutableStateOf(Keeper.prefs.appLock) }
     var keepBg by remember { mutableStateOf(Keeper.prefs.keepTransportInBackground) }
+    var shots by remember { mutableStateOf(Keeper.prefs.allowScreenshots) }
+    val secureFlag = bg.keeper.app.LocalSecure.current
     val canLock = remember {
         BiometricManager.from(ctx).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
     }
@@ -71,9 +73,9 @@ fun ProfileTab(onTheme: (String) -> Unit, onLang: (String) -> Unit) {
         }
         if (c != null) {
             ListGroup {
-                ListRow(t("Моят профил в NVR (парола, 2FA)", "My NVR profile (password, 2FA)"), KI.LOCK) { nav.push { ProfileScreen(onBack = { nav.pop() }) } }
-                ListRow(t("Настройки на NVR", "NVR settings"), KI.GEAR) { nav.push { NvrSettingsScreen(onBack = { nav.pop() }) } }
-                ListRow(t("Изход от NVR", "Sign out of the NVR"), KI.LOGOUT, danger = true) { Connector.disconnect() }
+                ListRow(t("Моят профил в NVR (парола, 2FA)", "My NVR profile (password, 2FA)")) { nav.push { ProfileScreen(onBack = { nav.pop() }) } }
+                ListRow(t("Настройки на NVR", "NVR settings")) { nav.push { NvrSettingsScreen(onBack = { nav.pop() }) } }
+                ListRow(t("Изход от NVR", "Sign out of the NVR"), danger = true) { Connector.disconnect() }
             }
         }
 
@@ -96,14 +98,22 @@ fun ProfileTab(onTheme: (String) -> Unit, onLang: (String) -> Unit) {
             ToggleRow(t("Заключване с биометрия/PIN", "Lock with biometrics/PIN"), lock, enabled = canLock) { lock = it; Keeper.prefs.appLock = it }
             if (!canLock) Text(t("Телефонът няма зададено заключване на екрана.", "The phone has no screen lock set."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ToggleRow(t("Tor/Yggdrasil активни във фон", "Keep Tor/Yggdrasil in the background"), keepBg) { keepBg = it; Keeper.prefs.keepTransportInBackground = it }
+            ToggleRow(t("Разреши екранни снимки навсякъде", "Allow screenshots everywhere"), shots) {
+                shots = it; Keeper.prefs.allowScreenshots = it; secureFlag?.refresh()
+            }
+            Text(
+                if (shots) t("Внимание: екраните с пароли, 2FA ключове и резервни кодове вече могат да се снимат и се виждат в „Скорошни“.", "Warning: screens with passwords, 2FA keys and recovery codes can now be captured and show in Recents.")
+                else t("Екраните с пароли и 2FA са защитени от снимки. Останалите могат да се снимат.", "Screens with passwords and 2FA block screenshots. All others can be captured."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         ListGroup {
-            ListRow(t("Tor и Yggdrasil на телефона", "Tor and Yggdrasil on this phone"), KI.GLOBE) { nav.push { TransportScreen(onBack = { nav.pop() }) } }
+            ListRow(t("Tor и Yggdrasil на телефона", "Tor and Yggdrasil on this phone")) { nav.push { TransportScreen(onBack = { nav.pop() }) } }
         }
 
         // ---- about
         ListGroup {
-            ListRow(t("За приложението", "About the app"), KI.INFO, value = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) {
+            ListRow(t("За приложението", "About the app"), value = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) {
                 nav.push { AboutAppScreen(onBack = { nav.pop() }) }
             }
         }

@@ -177,6 +177,11 @@ class AppPrefs(ctx: Context) {
         get() = sp.getString("language", "auto") ?: "auto"
         set(v) { sp.edit().putString("language", v).apply(); L.apply(v) }
 
+    /** Off by default: screens with passwords / 2FA secrets block screenshots. On: screenshots everywhere. */
+    var allowScreenshots: Boolean
+        get() = sp.getBoolean("allow_screenshots", false)
+        set(v) { sp.edit().putBoolean("allow_screenshots", v).apply() }
+
     var theme: String
         get() = sp.getString("theme", "auto") ?: "auto"
         set(v) { sp.edit().putString("theme", v).apply() }

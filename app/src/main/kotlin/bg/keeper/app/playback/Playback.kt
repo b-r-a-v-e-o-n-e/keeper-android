@@ -274,7 +274,6 @@ fun PlaybackScreen(onBack: () -> Unit, startCamera: String? = null) {
                     player.setPlaybackSpeed(speed)
                 }
                 RoundAction(if (muted) KI.AUDIO_OFF else KI.AUDIO_ON, t("Звук", "Voice"), onClick = { muted = !muted }, active = !muted)
-                RoundAction(KI.CALENDAR, t("Дата", "Date"), onClick = { showCal = !showCal }, active = showCal)
             }
             ErrorText(err)
             // ---- ruler

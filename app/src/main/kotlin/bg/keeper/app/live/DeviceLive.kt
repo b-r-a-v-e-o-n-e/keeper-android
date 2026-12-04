@@ -258,7 +258,7 @@ fun DeviceLiveScreen(onBack: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth()) {
                     GridCell(KI.PLAYBACK, t("Записи", "PlayBack"), { nav.push { PlaybackScreen(onBack = { nav.pop() }, startCamera = selected) } }, Modifier.weight(1f))
-                    GridCell(KI.CAMERA, t("Камери", "Cameras"), { nav.push { CamerasScreen(onBack = { nav.pop(); l.reload() }) } }, Modifier.weight(1f))
+                    GridCell(KI.VIDEO, t("Камери", "Cameras"), { nav.push { CamerasScreen(onBack = { nav.pop(); l.reload() }) } }, Modifier.weight(1f))
                     GridCell(KI.INFO, t("Състояние", "Status"), { nav.push { HomeScreen(onBack = { nav.pop() }) } }, Modifier.weight(1f))
                     GridCell(KI.GEAR, "NVR", { nav.push { NvrSettingsScreen(onBack = { nav.pop() }) } }, Modifier.weight(1f))
                 }

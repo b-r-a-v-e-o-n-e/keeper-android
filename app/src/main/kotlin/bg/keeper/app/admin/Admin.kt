@@ -77,23 +77,23 @@ fun NvrSettingsScreen(onBack: () -> Unit) {
     val back = { nav.pop(); Unit }
     Page(c.device.name, onBack = onBack) {
         ListGroup(t("Наблюдение", "Monitoring")) {
-            ListRow(t("Състояние", "Status"), KI.INFO) { go { HomeScreen(onBack = back) } }
-            ListRow(t("Камери", "Cameras"), KI.CAMERA) { go { CamerasScreen(onBack = back) } }
-            if (r.atLeast(Role.OPERATOR)) ListRow(t("Хранилища", "Storage"), KI.STORAGE) { go { StorageScreen(onBack = back) } }
+            ListRow(t("Състояние", "Status")) { go { HomeScreen(onBack = back) } }
+            ListRow(t("Камери", "Cameras")) { go { CamerasScreen(onBack = back) } }
+            if (r.atLeast(Role.OPERATOR)) ListRow(t("Хранилища", "Storage")) { go { StorageScreen(onBack = back) } }
         }
         ListGroup("NVR") {
-            if (r == Role.ADMIN) ListRow(t("Потребители и права", "Users and access"), KI.USERS) { go { UsersScreen(onBack = back) } }
-            if (r == Role.ADMIN) ListRow(t("Защита от проникване", "Intrusion protection"), KI.SHIELD) { go { SecurityScreen(onBack = back) } }
-            if (r.atLeast(Role.OPERATOR)) ListRow(t("Мрежа: Tor, Yggdrasil, достъп", "Network: Tor, Yggdrasil, access"), KI.GLOBE) { go { NvrNetworkScreen(onBack = back) } }
-            if (r == Role.ADMIN) ListRow(t("Мрежа на устройството (IP, DNS)", "Device network (IP, DNS)"), KI.NVR) { go { DeviceNetworkScreen(onBack = back) } }
-            if (r == Role.ADMIN) ListRow("RTSP re-stream", KI.VIDEO) { go { RestreamScreen(onBack = back) } }
-            ListRow(t("Дата и час", "Date and time"), KI.CLOCK) { go { TimeScreen(onBack = back) } }
-            if (r.atLeast(Role.OPERATOR)) ListRow("Watchdog / SD", KI.REFRESH) { go { WatchdogScreen(onBack = back) } }
-            if (r == Role.ADMIN) ListRow(t("Одит", "Audit log"), KI.INFO) { go { AuditScreen(onBack = back) } }
-            ListRow(t("За NVR-а", "About the NVR"), KI.INFO) { go { AboutScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Потребители и права", "Users and access")) { go { UsersScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Защита от проникване", "Intrusion protection")) { go { SecurityScreen(onBack = back) } }
+            if (r.atLeast(Role.OPERATOR)) ListRow(t("Мрежа: Tor, Yggdrasil, достъп", "Network: Tor, Yggdrasil, access")) { go { NvrNetworkScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Мрежа на устройството (IP, DNS)", "Device network (IP, DNS)")) { go { DeviceNetworkScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow("RTSP re-stream") { go { RestreamScreen(onBack = back) } }
+            ListRow(t("Дата и час", "Date and time")) { go { TimeScreen(onBack = back) } }
+            if (r.atLeast(Role.OPERATOR)) ListRow("Watchdog / SD") { go { WatchdogScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Одит", "Audit log")) { go { AuditScreen(onBack = back) } }
+            ListRow(t("За NVR-а", "About the NVR")) { go { AboutScreen(onBack = back) } }
         }
         ListGroup(t("Моят профил", "My profile")) {
-            ListRow(t("Парола, тема, език, 2FA", "Password, theme, language, 2FA"), KI.PERSON, value = c.me?.user?.username) { go { ProfileScreen(onBack = back) } }
+            ListRow(t("Парола, тема, език, 2FA", "Password, theme, language, 2FA"), value = c.me?.user?.username) { go { ProfileScreen(onBack = back) } }
         }
     }
 }

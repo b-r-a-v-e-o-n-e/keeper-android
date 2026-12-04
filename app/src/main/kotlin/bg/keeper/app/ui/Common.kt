@@ -408,9 +408,9 @@ fun rememberScope() = rememberCoroutineScope()
 /** Marks the current screen as secret (FLAG_SECURE) while it is shown. */
 @Composable
 fun SecureScreen() {
-    val set = bg.keeper.app.LocalSecure.current
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        set(true)
-        onDispose { set(false) }
+    val flag = bg.keeper.app.LocalSecure.current
+    androidx.compose.runtime.DisposableEffect(flag) {
+        flag?.push()
+        onDispose { flag?.pop() }
     }
 }

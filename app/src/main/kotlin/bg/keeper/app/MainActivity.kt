@@ -60,8 +60,24 @@ class Nav {
 
 val LocalNav = staticCompositionLocalOf { Nav() }
 
-/** Screens that show passwords, 2FA secrets or recovery codes call this (FLAG_SECURE: no screenshots / recents preview). */
-val LocalSecure = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+/**
+ * FLAG_SECURE for screens that show passwords, 2FA secrets or recovery codes (no screenshots / recents preview).
+ * Counted, so overlapping secure screens cannot leave it on; "allow screenshots" in Profile switches it off.
+ */
+class SecureFlag(private val window: android.view.Window) {
+    private var count = 0
+
+    fun push() { count++; refresh() }
+
+    fun pop() { count = maxOf(0, count - 1); refresh() }
+
+    fun refresh() {
+        if (count > 0 && !Keeper.prefs.allowScreenshots) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+}
+
+val LocalSecure = staticCompositionLocalOf<SecureFlag?> { null }
 
 class MainActivity : FragmentActivity() {
     private var locked by mutableStateOf(false)
@@ -76,9 +92,7 @@ class MainActivity : FragmentActivity() {
                 if (!Keeper.prefs.keepTransportInBackground && Connector.active.value == null) Keeper.stacks.stopRemote()
             }
         })
-        val secure: (Boolean) -> Unit = { on ->
-            if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        val secure = SecureFlag(window)
         setContent {
             var theme by remember { mutableStateOf(Keeper.prefs.theme) }
             var lang by remember { mutableStateOf(Keeper.prefs.language) }
@@ -128,7 +142,7 @@ private fun LockScreen(onUnlock: () -> Unit) {
     }
 }
 
-private enum class Tab(val icon: KI) { DEVICES(KI.NVR), FILES(KI.FOLDER), PROFILE(KI.PERSON) }
+private enum class Tab(val icon: KI) { DEVICES(KI.HOME), FILES(KI.PHONE), PROFILE(KI.PERSON) }
 
 private fun Tab.label() = when (this) {
     Tab.DEVICES -> t("Устройства", "Devices")

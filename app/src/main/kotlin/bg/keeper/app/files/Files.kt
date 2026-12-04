@@ -86,7 +86,7 @@ fun FilesScreen() {
                 val shown = list.filter { filter == "all" || (filter == "video") == it.video }
                 if (shown.isEmpty()) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        KIcon(KI.FOLDER, MaterialTheme.colorScheme.onSurfaceVariant, size = 48.dp)
+                        KIcon(KI.PHONE, MaterialTheme.colorScheme.onSurfaceVariant, size = 48.dp)
                         Text(t("Няма файлове. Експортите от „Записи“ и кадрите от „На живо“ се появяват тук.", "No files yet. Exports from Playback and frames from Live appear here."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
