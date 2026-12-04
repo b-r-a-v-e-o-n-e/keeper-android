@@ -45,7 +45,8 @@ jobs:
         run: ./gradlew :core:test --stacktrace
 
       - name: Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        # One retry after a pause: Maven Central sometimes rate-limits shared CI runners (HTTP 429).
+        run: ./gradlew :app:assembleDebug --stacktrace || { echo "retrying in 60 s"; sleep 60; ./gradlew :app:assembleDebug --stacktrace; }
 
       - name: SHA-256 of the APKs
         if: always()
