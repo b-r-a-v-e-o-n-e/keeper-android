@@ -261,7 +261,7 @@ class YggStack(private val ctx: Context) : NetworkStack {
         if (node != null) return
         val peers = Keeper.prefs.yggPeers
         if (peers.isEmpty()) {
-            _state.value = StackState.Failed(t("Няма Yggdrasil peers: добавете поне един в Настройки → Транспорт", "No Yggdrasil peers: add at least one in Settings → Transport"))
+            _state.value = StackState.Failed(t("Няма Yggdrasil peers: добавете поне един в „Tor и Yggdrasil на телефона“ (бутон в Устройства)", "No Yggdrasil peers: add at least one in \"Tor and Yggdrasil on this phone\" (button on Devices)"))
             return
         }
         _state.value = StackState.Starting(yggPeers = 0)

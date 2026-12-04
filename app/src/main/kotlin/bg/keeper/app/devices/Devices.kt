@@ -1,6 +1,7 @@
 package bg.keeper.app.devices
 
 import androidx.activity.compose.BackHandler
+import bg.keeper.app.settings.TransportScreen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,6 +89,10 @@ fun DevicesScreen() {
     Page(t("Устройства", "Devices"), onBack = null, actions = {
         TextButton(onClick = { nav.push { AppSettingsScreen(onBack = { nav.pop() }) } }) { Text(t("Приложение", "App")) }
     }) {
+        // Reachable without a connection: Yggdrasil needs peers BEFORE the first connect.
+        OutlinedButton(onClick = { nav.push { TransportScreen(onBack = { nav.pop() }) } }, modifier = Modifier.fillMaxWidth()) {
+            Text(t("Tor и Yggdrasil на телефона (peers, дневник)", "Tor and Yggdrasil on this phone (peers, log)"))
+        }
         if (devices.isEmpty()) Text(t("Няма добавени NVR устройства.", "No NVR added yet."))
         devices.sortedByDescending { it.lastSeen ?: 0 }.forEach { d ->
             Card(Modifier.fillMaxWidth().clickable { connectTo = d }) {
@@ -139,6 +144,8 @@ fun ConnectDialog(d: DeviceProfile, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     var need2fa by remember { mutableStateOf<ConnectResult.NeedCode?>(null) }
+    var transportProblem by remember { mutableStateOf(false) }
+    val nav = LocalNav.current
     val state by Connector.state.collectAsState()
     bg.keeper.app.ui.SecureScreen()
     AlertDialog(
@@ -169,13 +176,24 @@ fun ConnectDialog(d: DeviceProfile, onDismiss: () -> Unit) {
                         is ConnectResult.NeedCode -> need2fa = r
                         is ConnectResult.Failed -> {
                             err = reasonText(r.reason) + (r.detail?.let { "\n$it" } ?: "")
+                            transportProblem = r.reason == FailureReason.YGG_NO_PEERS || r.reason == FailureReason.TOR_NOT_READY
                             if (r.reason == FailureReason.WRONG_SECOND_FACTOR) code = ""
                         }
                     }
                 }
             }) { Text(if (need2fa == null) t("Вход", "Sign in") else t("Потвърди", "Verify")) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(t("Отказ", "Cancel")) } },
+        dismissButton = {
+            Row {
+                if (transportProblem) {
+                    TextButton(enabled = !busy, onClick = {
+                        onDismiss()
+                        nav.push { TransportScreen(onBack = { nav.pop() }) }
+                    }) { Text(t("Tor/Yggdrasil", "Tor/Yggdrasil")) }
+                }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text(t("Отказ", "Cancel")) }
+            }
+        },
     )
 }
 
@@ -299,6 +317,9 @@ fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
                         }
                         is ConnectResult.Failed -> {
                             busy = false; err = reasonText(r.reason) + (r.detail?.let { "\n$it" } ?: "")
+                            if (r.reason == FailureReason.YGG_NO_PEERS || r.reason == FailureReason.TOR_NOT_READY) {
+                                nav.push { TransportScreen(onBack = { nav.pop() }) }
+                            }
                         }
                     }
                 }
