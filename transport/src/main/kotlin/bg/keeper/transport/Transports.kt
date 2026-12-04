@@ -36,7 +36,7 @@ interface NetworkStack {
  * Rules (docs/api-contract.md, master prompt §5.4):
  *  * no cookie jar: the NVR session cookie lives in core's SessionState and is added per request;
  *  * no redirects (a KEEPER NVR never redirects; following one could leak the cookie to another host);
- *  * Tor/Ygg: SOCKS5 to the embedded stack, hostname passed unresolved (socks5h) - the system DNS never sees .onion;
+ *  * Tor/Ygg: our SOCKS5 client to the embedded stack, hostname passed unresolved - the system DNS never sees .onion;
  *  * per-transport timeouts: DIRECT ~10 s, Yggdrasil ~30 s, Tor ~60 s.
  */
 object ClientFactory {
@@ -54,12 +54,13 @@ object ClientFactory {
             .readTimeout(connectSecs * 2, TimeUnit.SECONDS)
         if (transport != Transport.DIRECT) {
             requireNotNull(socks) { "transport $transport needs its SOCKS endpoint" }
-            require(socks.address?.isLoopbackAddress == true) { "SOCKS endpoint must be loopback" }
-            // Proxy.Type.SOCKS with an unresolved target host → OkHttp sends the name to the proxy (socks5h behaviour).
-            b.proxy(Proxy(Proxy.Type.SOCKS, socks))
+            // Our own SOCKS5 client (core/net/Socks5.kt): the name goes to Tor/Ygg unresolved, errors are readable.
+            // OkHttp is told "no proxy"; its DNS step only wraps the name in a placeholder address, nothing is looked up.
+            b.proxy(Proxy.NO_PROXY)
+            b.socketFactory(bg.keeper.core.net.Socks5SocketFactory(socks))
             b.dns(object : okhttp3.Dns {
                 override fun lookup(hostname: String): List<java.net.InetAddress> =
-                    throw java.net.UnknownHostException("no local DNS for $hostname over $transport")
+                    listOf(bg.keeper.core.net.Socks5SocketFactory.placeholder(hostname))
             })
         }
         return b.build()

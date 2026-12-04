@@ -147,7 +147,7 @@ class KeeperApiTest {
 
     @Test fun mapsTransportFailuresAndForeignServers() {
         val api = KeeperApi(addr, { throw IOException("boom") })
-        assertEquals(ApiFailure.Unreachable("IOException"), failureOf { api.setupStatus() })
+        assertEquals(ApiFailure.Unreachable("IOException: boom"), failureOf { api.setupStatus() })
         val html = KeeperApi(addr, FakeEngine(resp(200, "<html>router login</html>")))
         assertEquals(ApiFailure.Unexpected(200), failureOf { html.setupStatus() })
     }

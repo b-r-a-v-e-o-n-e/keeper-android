@@ -40,3 +40,5 @@
 - A crash now leaves a local report (`noBackupFilesDir/last_crash.txt`) that is shown once on the next start, with Copy / Share. Nothing is sent automatically.
 - Settings → Transport shows Tor's own log (NOTICE/WARN/ERR, SafeLogging on) and errors from TorService, so a failing Tor start can be diagnosed. Why Tor did not connect on the user's phone is not known yet.
 - Yggdrasil still has no built-in peers by design; the screen now links to the public peer list.
+- The QR crash on the user's phone (Android 14) was `IllegalArgumentException: Can only use lower 16 bits for requestCode`: biometric 1.1.0 pulled the old fragment 1.2.5. Fixed by depending on fragment 1.8.9 directly (not yet run on the phone).
+- Tor/Ygg HTTP now goes through our own SOCKS5 client (core/net/Socks5.kt, unit-tested against a local SOCKS server, not yet against real Tor). Tor's SOCKS port has `ExtendedErrors`, so onion failures show as e.g. "onion service descriptor not found".

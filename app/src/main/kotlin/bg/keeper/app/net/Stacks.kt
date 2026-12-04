@@ -229,7 +229,7 @@ class TorStack(private val ctx: Context) : NetworkStack {
         val dir = ctx.getDir("TorService", Context.MODE_PRIVATE)
         File(dir, "torrc").writeText(
             """
-            SocksPort 127.0.0.1:auto
+            SocksPort 127.0.0.1:auto ExtendedErrors
             HTTPTunnelPort 0
             AvoidDiskWrites 1
             SafeLogging 1

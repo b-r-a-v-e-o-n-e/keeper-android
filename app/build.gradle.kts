@@ -11,8 +11,8 @@ android {
         applicationId = "bg.keeper.app" // placeholder - choose the real id before the first Play upload
         minSdk = 26                       // java.time without desugaring, notification channels (docs/architecture.md)
         targetSdk = 36                    // Play requirement since 2026-08-31
-        versionCode = 2
-        versionName = "0.4.0-m4"
+        versionCode = 3
+        versionName = "0.4.1-m4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.ui)
     implementation(libs.biometric)
+    implementation(libs.fragment)
     implementation(libs.zxing.embedded) // QR generation (BarcodeEncoder) + ZXing core decoder
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)

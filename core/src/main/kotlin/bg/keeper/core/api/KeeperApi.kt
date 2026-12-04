@@ -212,7 +212,7 @@ class KeeperApi(
         val r = try {
             engine.execute(HttpRequest(method, url(path), h, bytes))
         } catch (e: IOException) {
-            throw ApiException(ApiFailure.Unreachable(e.javaClass.simpleName))
+            throw ApiException(ApiFailure.Unreachable(e.javaClass.simpleName + (e.message?.takeIf { it.isNotBlank() }?.let { ": ${it.take(160)}" } ?: "")))
         }
         if (r.status !in 200..299 && !authed) throw ApiException(failureOf(r, path))
         return r
