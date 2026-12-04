@@ -17,6 +17,42 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
+import bg.keeper.app.ui.KI
+import bg.keeper.app.ui.KIcon
+import bg.keeper.app.ui.KTopBar
+import bg.keeper.app.ui.Load
+import bg.keeper.app.ui.RoundAction
+import bg.keeper.app.ui.theme.LocalKeeper
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -104,25 +140,37 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 fun fmtTime(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochSecond(t).atZone(zone).format(HM)
 
+private val ZOOMS = listOf(24 * 3600L, 12 * 3600L, 6 * 3600L, 2 * 3600L, 3600L, 1800L, 600L)
+private val SPEEDS = listOf(1f, 2f, 4f, 8f, 0.5f)
+
+/**
+ * Playback like the reference app: video on top, round controls, a ruler you drag under a fixed red needle,
+ * +/- zoom, and a month calendar that marks the days with recordings.
+ */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlaybackScreen() {
+fun PlaybackScreen(onBack: () -> Unit, startCamera: String? = null) {
     val c = Connector.active.collectAsState().value ?: return
     val ctx = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
+    val x = LocalKeeper.current
+    val scope = rememberCoroutineScope()
     val camsL = rememberLoad { conn -> Decode.cameras(conn.api.getObject("/cameras")).filter { it.access } }
-    var camId by remember { mutableStateOf<String?>(null) }
+    var camId by remember { mutableStateOf(startCamera) }
     var day by remember { mutableStateOf(LocalDate.now(zone)) }
-    var hours by remember { mutableFloatStateOf(24f) }
-    var viewStart by remember { mutableLongStateOf(0L) }
+    var zoom by remember { mutableIntStateOf(2) }
+    var center by remember { mutableLongStateOf(Instant.now().epochSecond - 600) }
     var playhead by remember { mutableLongStateOf(0L) }
-    var markFrom by remember { mutableStateOf<Long?>(null) }
-    var markTo by remember { mutableStateOf<Long?>(null) }
+    var dragging by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
+    var muted by remember { mutableStateOf(true) }
+    var showCal by remember { mutableStateOf(false) }
+    var exportAsk by remember { mutableStateOf(false) }
     var exportPlan by remember { mutableStateOf<Pair<ExportPlan, Pair<Long, Long>>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+    var camMenu by remember { mutableStateOf(false) }
     val bounds = DayMapping.localDayBounds(day, zone)
+    val span = ZOOMS[zoom]
 
     val dayL = rememberLoad(camId, day) { conn ->
         val id = camId ?: return@rememberLoad DayData(emptyList(), emptyList())
@@ -134,20 +182,28 @@ fun PlaybackScreen() {
         DayData(DayMapping.mergeForWindow(lists, from, to), ActivityWindow.points(act, from, to))
     }
     val player = remember {
-        ExoPlayer.Builder(ctx).setMediaSourceFactory(ProgressiveMediaSource.Factory(RangeDataSource.Factory(c.mediaClient))).build()
+        ExoPlayer.Builder(ctx).setMediaSourceFactory(ProgressiveMediaSource.Factory(RangeDataSource.Factory(c.mediaClient))).build().apply { volume = 0f }
     }
     DisposableEffect(Unit) { onDispose { player.release() } }
     var playing by remember { mutableStateOf<List<Segment>>(emptyList()) }
+    var isPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(player) {
         while (isActive) {
             val seg = playing.getOrNull(player.currentMediaItemIndex)
-            if (seg != null && player.isPlaying) playhead = seg.start + player.currentPosition / 1000
+            isPlaying = player.isPlaying
+            if (seg != null && player.isPlaying) {
+                playhead = seg.start + player.currentPosition / 1000
+                if (!dragging) center = playhead
+            }
             delay(500)
         }
     }
+    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 
     fun playAt(at: Long, segs: List<Segment>) {
-        val hit = DayMapping.segmentAtOrAfter(segs, at) ?: run { err = t("Няма запис след този момент", "No recording after this moment"); return }
+        val hit = DayMapping.segmentAtOrAfter(segs, at) ?: run {
+            err = t("Няма запис след този момент", "No recording after this moment"); player.pause(); return
+        }
         err = null
         val idx = segs.indexOf(hit.first)
         playing = segs
@@ -155,60 +211,120 @@ fun PlaybackScreen() {
         player.setPlaybackSpeed(speed)
         player.prepare()
         player.playWhenReady = true
-        playhead = at
+        playhead = hit.first.start + hit.second
+        center = playhead
     }
 
-    Page(t("Записи", "Playback"), onBack = null) {
-        LoadView(camsL) { cams ->
-            if (cams.isEmpty()) {
-                Text(t("Нямате достъп до камери.", "You have no camera access.")); return@LoadView
+    // A new day or camera: put the needle on the first recording of that day (unless it is already inside).
+    LaunchedEffect(dayL.value) {
+        val d = (dayL.value as? Load.Ok)?.value ?: return@LaunchedEffect
+        if (center !in bounds) center = d.segments.minOfOrNull { it.start } ?: (bounds.first + 12 * 3600)
+    }
+
+    Scaffold(
+        topBar = {
+            KTopBar(
+                title = t("Записи", "Playback"),
+                onBack = onBack,
+                actions = {
+                    val cams = (camsL.value as? Load.Ok)?.value.orEmpty()
+                    Box {
+                        TextButton(onClick = { camMenu = true }) {
+                            Text((cams.firstOrNull { it.id == camId }?.name ?: "—") + " ▾", maxLines = 1)
+                        }
+                        DropdownMenu(expanded = camMenu, onDismissRequest = { camMenu = false }) {
+                            cams.forEach { cam ->
+                                DropdownMenuItem(text = { Text(cam.name) }, onClick = {
+                                    camMenu = false; camId = cam.id; player.stop(); playing = emptyList()
+                                })
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { inner ->
+        Column(Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState())) {
+            LoadView(camsL) { cams ->
+                if (cams.isEmpty()) {
+                    Text(t("Нямате достъп до камери.", "You have no camera access."), Modifier.padding(16.dp)); return@LoadView
+                }
+                if (camId == null || cams.none { it.id == camId }) camId = cams.first().id
             }
-            if (camId == null) camId = cams.first().id
-            Choice(t("Камера", "Camera"), cams.map { it.id to it.name }, camId) { camId = it; player.stop(); playing = emptyList() }
-        }
-        ButtonRow {
-            TextButton(onClick = { day = day.minusDays(1) }) { Text("◀") }
-            Text(day.toString())
-            TextButton(enabled = day < LocalDate.now(zone), onClick = { day = day.plusDays(1) }) { Text("▶") }
-            TextButton(onClick = { day = LocalDate.now(zone) }) { Text(t("Днес", "Today")) }
-        }
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(KeeperColors.tile)) {
-            AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } }, modifier = Modifier.fillMaxSize())
-        }
-        Text("${fmtTime(playhead, zone)}  ·  ${t("скорост", "speed")} ${speed}×", style = MaterialTheme.typography.bodyMedium)
-        ButtonRow {
-            OutlinedButton(onClick = { player.seekToPreviousMediaItem() }) { Text("⏮") }
-            OutlinedButton(onClick = { player.seekToNextMediaItem() }) { Text("⏭") }
-            listOf(0.5f, 1f, 2f, 4f, 8f).forEach { s ->
-                TextButton(onClick = { speed = s; player.setPlaybackSpeed(s) }) { Text(if (s == speed) "[$s×]" else "$s×") }
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false } }, modifier = Modifier.fillMaxSize())
+                if (playing.isEmpty()) {
+                    Text(t("Плъзнете линията и натиснете ▶", "Drag the ruler and press ▶"), color = Color.LightGray, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+            // ---- round controls
+            Row(Modifier.fillMaxWidth().background(x.card).padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                RoundAction(KI.DOWNLOAD, t("Експорт", "Export"), onClick = { exportAsk = true }, enabled = camId != null)
+                RoundAction(if (isPlaying) KI.PAUSE else KI.PLAY, if (isPlaying) t("Пауза", "Pause") else t("Пусни", "Play"), onClick = {
+                    val d = (dayL.value as? Load.Ok)?.value
+                    when {
+                        isPlaying -> player.pause()
+                        playing.isNotEmpty() && kotlin.math.abs(center - playhead) < 2 -> player.play()
+                        d != null -> playAt(center, d.segments)
+                    }
+                })
+                SpeedAction(speed) {
+                    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size]
+                    player.setPlaybackSpeed(speed)
+                }
+                RoundAction(if (muted) KI.AUDIO_OFF else KI.AUDIO_ON, t("Звук", "Voice"), onClick = { muted = !muted }, active = !muted)
+                RoundAction(KI.CALENDAR, t("Дата", "Date"), onClick = { showCal = !showCal }, active = showCal)
+            }
+            ErrorText(err)
+            // ---- ruler
+            Column(Modifier.fillMaxWidth().background(x.card).padding(top = 14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { day = day.minusDays(1) }) { Text("◀") }
+                    Text(
+                        day.toString(), style = MaterialTheme.typography.titleMedium, textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.weight(1f).clickable { showCal = !showCal }, textAlign = TextAlign.Center,
+                    )
+                    Text(fmtTime(center, zone), style = MaterialTheme.typography.titleMedium, textDecoration = TextDecoration.Underline, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    TextButton(enabled = day < LocalDate.now(zone), onClick = { day = day.plusDays(1) }) { Text("▶") }
+                }
+                when (val v = dayL.value) {
+                    is Load.Ok -> Ruler(
+                        v.value, center, span, bounds,
+                        onDragStart = { dragging = true },
+                        onDrag = { dt -> center = (center - dt).coerceIn(bounds.first, bounds.last) },
+                        onDragEnd = { dragging = false; playAt(center, v.value.segments) },
+                        onTap = { at -> center = at.coerceIn(bounds.first, bounds.last); playAt(center, v.value.segments) },
+                    )
+                    is Load.Err -> Column(Modifier.padding(16.dp)) {
+                        ErrorText(v.message)
+                        TextButton(onClick = { dayL.reload() }) { Text(t("Опитай пак", "Retry")) }
+                    }
+                    Load.Loading -> Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(enabled = zoom < ZOOMS.size - 1, onClick = { zoom++ }) { KIcon(KI.ZOOM_IN, MaterialTheme.colorScheme.onSurfaceVariant, size = 30.dp) }
+                    Text(
+                        zoomLabel(span) + " · " + t("синьо: запис, жълто: движение", "blue: recorded, yellow: motion"),
+                        Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    IconButton(enabled = zoom > 0, onClick = { zoom-- }) { KIcon(KI.ZOOM_OUT, MaterialTheme.colorScheme.onSurfaceVariant, size = 30.dp) }
+                }
+                if ((dayL.value as? Load.Ok)?.value?.segments?.isEmpty() == true) {
+                    Text(t("Няма записи за този ден.", "No recordings on this day."), Modifier.padding(start = 16.dp, bottom = 10.dp))
+                }
+            }
+            if (showCal) {
+                camId?.let { id ->
+                    RecordingCalendar(id, day, zone) { picked -> day = picked; showCal = false; player.stop(); playing = emptyList() }
+                }
             }
         }
-        ButtonRow {
-            listOf(24f, 12f, 6f, 1f).forEach { h ->
-                TextButton(onClick = { hours = h; viewStart = (playhead - (h * 1800).toLong()).coerceIn(bounds.first, bounds.last + 1 - (h * 3600).toLong()) }) { Text(if (h == hours) "[${h.toInt()}h]" else "${h.toInt()}h") }
-            }
-        }
-        LoadView(dayL) { d ->
-            val span = (hours * 3600).toLong()
-            val start = if (hours >= 24f) bounds.first else viewStart.coerceIn(bounds.first, bounds.last + 1 - span)
-            Timeline(d, start, span, playhead, markFrom, markTo, onTap = { at -> playAt(at, d.segments) }, onPan = { dx ->
-                if (hours < 24f) viewStart = (start - (dx * span).toLong()).coerceIn(bounds.first, bounds.last + 1 - span)
-            })
-            Text(t("Зелено: запис · жълто: движение · бяла линия: позиция", "Green: recorded · yellow: motion · white line: position"), style = MaterialTheme.typography.labelSmall)
-            if (d.segments.isEmpty()) Text(t("Няма записи за този ден.", "No recordings on this day."))
-        }
-        ErrorText(err)
-        // ------------------------------------------------------------------ export
-        Text(t("Експорт", "Export"), style = MaterialTheme.typography.titleMedium)
-        ButtonRow {
-            OutlinedButton(onClick = { markFrom = playhead }) { Text(t("Начало = ", "Start = ") + (markFrom?.let { fmtTime(it, zone) } ?: "—")) }
-            OutlinedButton(onClick = { markTo = playhead }) { Text(t("Край = ", "End = ") + (markTo?.let { fmtTime(it, zone) } ?: "—")) }
-        }
-        val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-        Button(enabled = markFrom != null && markTo != null && camId != null, onClick = {
-            val a = minOf(markFrom!!, markTo!!)
-            val b = maxOf(markFrom!!, markTo!!)
-            if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    if (exportAsk) {
+        ExportAskDialog(center, zone, onDismiss = { exportAsk = false }) { a, b ->
+            exportAsk = false
             scope.launch {
                 try {
                     val plan = withContext(Dispatchers.IO) { Decode.exportPlan(c.api.getObject("/cameras/$camId/export/plan" + KeeperApi.query("from" to a, "to" to b))) }
@@ -217,25 +333,27 @@ fun PlaybackScreen() {
                     err = describe(e.failure)
                 }
             }
-        }) { Text(t("Подготви експорт", "Prepare export")) }
+        }
     }
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     exportPlan?.let { (plan, range) ->
         val cam = camId!!
         AlertDialog(
             onDismissRequest = { exportPlan = null },
             title = { Text(t("Експорт", "Export")) },
             text = {
-                androidx.compose.foundation.layout.Column {
+                Column {
                     Text("${fmtTime(range.first, zone)} – ${fmtTime(range.second, zone)}")
                     Text(t("Записано: ${plan.coveredSecs} от ${plan.requestedSecs} s, ${plan.segments} сегмента", "Recorded: ${plan.coveredSecs} of ${plan.requestedSecs} s, ${plan.segments} segments"))
                     Text(t("Размер: ~${plan.bytes / 1_048_576} MiB", "Size: ~${plan.bytes / 1_048_576} MiB"))
                     if (plan.gaps.isNotEmpty()) Text(t("Пропуски (ще бъдат прескочени): ", "Gaps (skipped): ") + plan.gaps.joinToString { "${fmtTime(it.from, zone)}–${fmtTime(it.to, zone)}" })
                     if (c.transport == Transport.TOR || Connector.isMetered(ctx)) Badge(t("Внимание: голям обем през Tor/мобилни данни", "Warning: large download over Tor/metered network"), KeeperColors.warn)
-                    Text(t("Файлът е fMP4 и не може да се продължи при прекъсване.", "The file is fragmented MP4 and cannot be resumed if interrupted."), style = MaterialTheme.typography.labelSmall)
+                    Text(t("Файлът е fMP4 и не може да се продължи при прекъсване. Ще се появи във „Файлове“.", "The file is fragmented MP4 and cannot be resumed if interrupted. It will appear in Files."), style = MaterialTheme.typography.labelSmall)
                 }
             },
             confirmButton = {
                 Button(enabled = plan.segments > 0, onClick = {
+                    if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
                     ExportService.start(ctx, cam, range.first, range.second, plan.bytes)
                     exportPlan = null
                 }) { Text(t("Изтегли", "Download")) }
@@ -245,44 +363,190 @@ fun PlaybackScreen() {
     }
 }
 
-/** 24/12/6/1 h timeline: recorded coverage, smoothed motion activity over the raw values, playhead, export marks. */
+private fun zoomLabel(span: Long) = if (span >= 3600) "${span / 3600} h" else "${span / 60} min"
+
 @Composable
-private fun Timeline(d: DayData, start: Long, span: Long, playhead: Long, markFrom: Long?, markTo: Long?, onTap: (Long) -> Unit, onPan: (Float) -> Unit) {
-    val cover = Coverage.intervals(d.segments, start, start + span)
-    val pts = d.activity.filter { it.first in start until start + span }
-    val smooth = ActivitySeries.smooth(pts.map { it.second }, radius = 4)
+private fun SpeedAction(speed: Float, onClick: () -> Unit) {
+    val col = MaterialTheme.colorScheme.onSurface
+    Column(Modifier.clickable(onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(52.dp).clip(CircleShape).border(1.3.dp, col, CircleShape), contentAlignment = Alignment.Center) {
+            Text(if (speed < 1f) "½X" else "${speed.toInt()}X", color = col, style = MaterialTheme.typography.titleSmall)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(t("Скорост", "Speed"), style = MaterialTheme.typography.labelMedium, color = col)
+    }
+}
+
+/** Export from the needle position: pick a length. */
+@Composable
+private fun ExportAskDialog(from: Long, zone: ZoneId, onDismiss: () -> Unit, onPick: (Long, Long) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Експорт от ${fmtTime(from, zone)}", "Export from ${fmtTime(from, zone)}")) },
+        text = {
+            Column {
+                listOf(1, 5, 10, 30, 60).forEach { min ->
+                    TextButton(onClick = { onPick(from, from + min * 60L) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(t("$min мин", "$min min"), modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Отказ", "Cancel")) } },
+    )
+}
+
+/** The draggable ruler: recorded time in blue, motion in yellow, hour labels, fixed red needle in the middle. */
+@Composable
+private fun Ruler(
+    d: DayData,
+    center: Long,
+    span: Long,
+    bounds: LongRange,
+    onDragStart: () -> Unit,
+    onDrag: (Long) -> Unit,
+    onDragEnd: () -> Unit,
+    onTap: (Long) -> Unit,
+) {
+    val x = LocalKeeper.current
+    val tm = rememberTextMeasurer()
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val zone = remember { ZoneId.systemDefault() }
+    val from = center - span / 2
+    val to = center + span / 2
+    val cover = Coverage.intervals(d.segments, maxOf(from, bounds.first), minOf(to, bounds.last + 1))
+    val pts = d.activity.filter { it.first in from until to }
+    val step = when {
+        span >= 12 * 3600 -> 7200L
+        span >= 6 * 3600 -> 3600L
+        span >= 2 * 3600 -> 1800L
+        span >= 3600 -> 900L
+        span >= 1800 -> 300L
+        else -> 120L
+    }
+    // Gesture detectors live across recompositions (the needle moves while dragging): read the latest values.
+    val fromNow = rememberUpdatedState(from)
+    val dragStart = rememberUpdatedState(onDragStart)
+    val drag = rememberUpdatedState(onDrag)
+    val dragEnd = rememberUpdatedState(onDragEnd)
+    val tap = rememberUpdatedState(onTap)
     Canvas(
-        Modifier.fillMaxWidth().height(90.dp).background(Color(0xFF15181B))
-            .pointerInput(start, span) { detectTapGestures { o -> onTap(start + (o.x / size.width * span).toLong()) } }
-            .pointerInput(start, span) { detectHorizontalDragGestures { _, dx -> onPan(dx / size.width) } },
+        Modifier.fillMaxWidth().height(110.dp).background(x.timelineBg)
+            .pointerInput(span) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragStart.value() },
+                    onDragEnd = { dragEnd.value() },
+                    onDragCancel = { dragEnd.value() },
+                    onHorizontalDrag = { _, dx -> drag.value((dx / size.width * span).toLong()) },
+                )
+            }
+            .pointerInput(span) { detectTapGestures { o -> tap.value(fromNow.value + (o.x / size.width * span).toLong()) } },
     ) {
         val w = size.width
         val h = size.height
-        fun x(t: Long) = ((t - start).toFloat() / span) * w
-        cover.forEach { r -> drawRect(KeeperColors.accentDark, Offset(x(r.first), 0f), Size((x(r.last + 1) - x(r.first)).coerceAtLeast(1f), h * 0.25f)) }
-        pts.forEach { (t, v) -> if (v > 0) drawRect(KeeperColors.warn.copy(alpha = 0.35f), Offset(x(t), h - h * 0.7f * v / 254f), Size(maxOf(1f, w * 30f / span), h * 0.7f * v / 254f)) }
-        if (smooth.size > 1) {
-            val p = Path()
-            var started = false
-            pts.forEachIndexed { i, (t, _) ->
-                val v = smooth[i] ?: return@forEachIndexed
-                val px = x(t)
-                val py = h - h * 0.7f * (v / 254f).toFloat()
-                if (!started) {
-                    p.moveTo(px, py); started = true
-                } else p.lineTo(px, py)
+        fun px(t: Long) = (t - from).toFloat() / span * w
+        // outside the day
+        if (bounds.first > from) drawRect(Color.Gray.copy(alpha = 0.25f), Offset(0f, 0f), Size(px(bounds.first), h))
+        if (bounds.last + 1 < to) drawRect(Color.Gray.copy(alpha = 0.25f), Offset(px(bounds.last + 1), 0f), Size(w - px(bounds.last + 1), h))
+        // recorded
+        cover.forEach { r -> drawRect(x.timelineRec, Offset(px(r.first), 0f), Size((px(r.last + 1) - px(r.first)).coerceAtLeast(1f), h * 0.62f)) }
+        // motion
+        pts.forEach { (t, v) ->
+            if (v > 0) {
+                val bh = h * 0.2f * v / 254f
+                drawRect(KeeperColors.warn, Offset(px(t), h * 0.62f - bh), Size(maxOf(1.5f, w * 30f / span), bh))
             }
-            drawPath(p, KeeperColors.warn, style = Stroke(width = 2f))
         }
-        val hourStep = if (span <= 3600) 600L else 3600L
-        var tick = start - start % hourStep + hourStep
-        while (tick < start + span) {
-            drawLine(Color.DarkGray, Offset(x(tick), h * 0.25f), Offset(x(tick), h), strokeWidth = 1f)
-            tick += hourStep
+        // ticks + labels
+        drawLine(labelColor.copy(alpha = 0.5f), Offset(0f, h * 0.62f), Offset(w, h * 0.62f), 1f)
+        var tick = from - Math.floorMod(from + zone.rules.getOffset(Instant.ofEpochSecond(from)).totalSeconds, step) + step
+        while (tick < to) {
+            val tx = px(tick)
+            drawLine(labelColor, Offset(tx, h * 0.62f), Offset(tx, h * 0.74f), 1.5f)
+            val label = tm.measure(fmtTime(tick, zone), TextStyle(color = labelColor, fontSize = 10.sp))
+            drawText(label, topLeft = Offset(tx - label.size.width / 2f, h * 0.78f))
+            tick += step
         }
-        markFrom?.let { drawLine(Color.Cyan, Offset(x(it), 0f), Offset(x(it), h), strokeWidth = 3f) }
-        markTo?.let { drawLine(Color.Magenta, Offset(x(it), 0f), Offset(x(it), h), strokeWidth = 3f) }
-        if (playhead in start until start + span) drawLine(Color.White, Offset(x(playhead), 0f), Offset(x(playhead), h), strokeWidth = 2f)
+        // needle
+        drawLine(KeeperColors.rec, Offset(w / 2, 0f), Offset(w / 2, h * 0.74f), 3f)
+        val tri = Path().apply { moveTo(w / 2 - 9f, 0f); lineTo(w / 2 + 9f, 0f); lineTo(w / 2, 10f); close() }
+        drawPath(tri, Color.White)
+    }
+}
+
+/** Month view; days with recordings (for this camera) are filled blue, today is circled orange. */
+@Composable
+private fun RecordingCalendar(camId: String, selected: LocalDate, zone: ZoneId, onPick: (LocalDate) -> Unit) {
+    val c = Connector.active.collectAsState().value ?: return
+    val x = LocalKeeper.current
+    var month by remember { mutableStateOf(java.time.YearMonth.from(selected)) }
+    val has = remember(camId) { androidx.compose.runtime.mutableStateMapOf<LocalDate, Boolean>() }
+    val today = LocalDate.now(zone)
+    LaunchedEffect(camId, month) {
+        val days = (1..month.lengthOfMonth()).map { month.atDay(it) }.filter { it <= today && it !in has }
+        val parallel = if (c.transport == Transport.TOR) 1 else 4
+        days.chunked(parallel).forEach { batch ->
+            val res = withContext(Dispatchers.IO) {
+                batch.map { d ->
+                    async {
+                        d to try {
+                            Decode.segments(c.api.getObject("/cameras/$camId/recordings" + KeeperApi.query("date" to d.toString()))).isNotEmpty()
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }
+                }.awaitAll()
+            }
+            res.forEach { (d, v) -> has[d] = v }
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(x.card).padding(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { month = month.minusMonths(1) }) { Text("◀", color = MaterialTheme.colorScheme.primary) }
+            Text("%d-%02d".format(month.year, month.monthValue), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+            TextButton(enabled = month < java.time.YearMonth.from(today), onClick = { month = month.plusMonths(1) }) { Text("▶", color = MaterialTheme.colorScheme.primary) }
+        }
+        val names = if (bg.keeper.app.L.bg) listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд") else listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        Row(Modifier.fillMaxWidth()) { names.forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold) } }
+        val first = month.atDay(1)
+        val lead = first.dayOfWeek.value - 1 // Monday first
+        val cells = (0 until 42).map { i -> first.plusDays((i - lead).toLong()) }
+        cells.chunked(7).forEach { week ->
+            if (week.all { it.month != month.month } && week.first() > first) return@forEach
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                week.forEach { d ->
+                    val inMonth = d.month == month.month
+                    val rec = has[d] == true
+                    val bgc = when {
+                        d == selected -> MaterialTheme.colorScheme.primary
+                        rec && inMonth -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (inMonth) 0.6f else 0.25f)
+                    }
+                    Box(Modifier.weight(1f).padding(3.dp).aspectRatio(1.2f), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.fillMaxSize().clip(if (d == today) CircleShape else RoundedCornerShape(3.dp))
+                                .background(if (d == today && d != selected) KeeperColors.today else bgc)
+                                .clickable(enabled = inMonth && d <= today) { onPick(d) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "${d.dayOfMonth}",
+                                color = when {
+                                    d == selected || d == today || (rec && inMonth) -> Color.White
+                                    inMonth -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            t("Синьо: има записи (по UTC дата на NVR-а). Оранжево: днес.", "Blue: has recordings (by the NVR's UTC date). Orange: today."),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

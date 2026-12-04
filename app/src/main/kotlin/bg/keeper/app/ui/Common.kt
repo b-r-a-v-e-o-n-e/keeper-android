@@ -1,6 +1,16 @@
 package bg.keeper.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.draw.clip
+import bg.keeper.app.ui.theme.LocalKeeper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,11 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,7 +40,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -121,23 +127,126 @@ fun CoroutineScope.act(onDone: (String?) -> Unit, block: (Connection) -> Unit) {
 @Composable
 fun Page(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Назад", "Back")) }
-                    }
-                },
-                actions = { actions() },
-            )
-        },
+        topBar = { KTopBar(title, onBack, actions) },
+        containerColor = MaterialTheme.colorScheme.background,
     ) { inner ->
         Column(
-            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
+    }
+}
+
+/** Centered title bar like the reference app: back chevron left, actions right. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KTopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}, navigation: (@Composable () -> Unit)? = null) {
+    val x = LocalKeeper.current
+    CenterAlignedTopAppBar(
+        title = { Text(title, maxLines = 1, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge) },
+        navigationIcon = {
+            when {
+                navigation != null -> navigation()
+                onBack != null -> IconButton(onClick = onBack) { KIcon(KI.BACK, MaterialTheme.colorScheme.onSurface) }
+            }
+        },
+        actions = { actions() },
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+            containerColor = if (x.dark) MaterialTheme.colorScheme.background else x.card,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    )
+}
+
+/** Round outlined action with a label under it (Talk / Audio / Snapshot … row of the reference app). */
+@Composable
+fun RoundAction(icon: KI, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, active: Boolean = false) {
+    val col = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        active -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Column(modifier.clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).border(1.3.dp, col, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { KIcon(icon, col, size = 26.dp) }
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = col, maxLines = 1)
+    }
+}
+
+/** Square cell of the function grid (1 CH / 4 CH / PlayBack …). */
+@Composable
+fun GridCell(icon: KI, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true) {
+    val x = LocalKeeper.current
+    val col = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier.border(0.5.dp, x.divider).background(x.card).clickable(enabled = enabled, onClick = onClick).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        KIcon(icon, col, size = 34.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (selected) col else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+/** Settings list row: icon, label, optional value, chevron. */
+@Composable
+fun ListRow(label: String, icon: KI? = null, value: String? = null, danger: Boolean = false, onClick: () -> Unit) {
+    val x = LocalKeeper.current
+    Column(Modifier.fillMaxWidth().background(x.card).clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                KIcon(icon, if (danger) MaterialTheme.colorScheme.error else x.iconTint, size = 24.dp)
+                Spacer(Modifier.width(14.dp))
+            }
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            if (value != null) Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            KIcon(KI.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, size = 18.dp)
+        }
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(x.divider))
+    }
+}
+
+/** Group of [ListRow]s on one card. */
+@Composable
+fun ListGroup(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        if (title != null) Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), content = content)
+    }
+}
+
+/** Rounded status label ("Online" pill). */
+@Composable
+fun StatusPill(text: String, color: Color) {
+    Text(
+        text,
+        color = Color.White,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(color).padding(horizontal = 12.dp, vertical = 4.dp),
+    )
+}
+
+/** Three-way segmented choice (theme: auto / light / dark). */
+@Composable
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp)) {
+        options.forEach { (v, label) ->
+            val on = v == selected
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelect(v) }.padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
+        }
     }
 }
 
@@ -165,11 +274,13 @@ fun InfoText(msg: String?) {
 
 @Composable
 fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            content()
-        }
+    val x = LocalKeeper.current
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(x.card).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        content()
     }
 }
 

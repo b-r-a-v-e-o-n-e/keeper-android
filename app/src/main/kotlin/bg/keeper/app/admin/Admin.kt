@@ -30,6 +30,10 @@ import bg.keeper.app.settings.AppSettingsScreen
 import bg.keeper.app.settings.TransportScreen
 import bg.keeper.app.t
 import bg.keeper.app.ui.ButtonRow
+import bg.keeper.app.ui.KI
+import bg.keeper.app.ui.ListGroup
+import bg.keeper.app.ui.ListRow
+import bg.keeper.app.home.HomeScreen
 import bg.keeper.app.ui.Choice
 import bg.keeper.app.ui.Confirm
 import bg.keeper.app.ui.Field
@@ -63,43 +67,39 @@ fun role(): Role = Connector.active.value?.me?.user?.role ?: Role.VIEWER
 private val DT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 fun fmtDate(t: Long?): String = t?.let { Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).format(DT) } ?: "—"
 
-/** Settings tab: everything the web UI offers, filtered by role. */
+/** NVR settings: everything the web UI offers, filtered by role, as a list like the reference app. */
 @Composable
-fun AdminMenu(onTheme: (String) -> Unit) {
+fun NvrSettingsScreen(onBack: () -> Unit) {
     val nav = LocalNav.current
     val c = Connector.active.collectAsState().value ?: return
     val r = role()
     fun go(screen: @Composable () -> Unit) = nav.push(screen)
-    Page(t("Настройки", "Settings"), onBack = null) {
-        Section(t("Моят профил", "My profile")) {
-            KV(t("Потребител", "User"), "${c.me?.user?.username} · ${r.name.lowercase()}")
-            Button(onClick = { go { ProfileScreen(onBack = { nav.pop() }) } }) { Text(t("Парола, тема, език, 2FA", "Password, theme, language, 2FA")) }
+    val back = { nav.pop(); Unit }
+    Page(c.device.name, onBack = onBack) {
+        ListGroup(t("Наблюдение", "Monitoring")) {
+            ListRow(t("Състояние", "Status"), KI.INFO) { go { HomeScreen(onBack = back) } }
+            ListRow(t("Камери", "Cameras"), KI.CAMERA) { go { CamerasScreen(onBack = back) } }
+            if (r.atLeast(Role.OPERATOR)) ListRow(t("Хранилища", "Storage"), KI.STORAGE) { go { StorageScreen(onBack = back) } }
         }
-        Section("NVR") {
-            if (r.atLeast(Role.OPERATOR)) MenuButton(t("Хранилища", "Storage")) { go { StorageScreen(onBack = { nav.pop() }) } }
-            if (r == Role.ADMIN) MenuButton(t("Потребители и права", "Users and access")) { go { UsersScreen(onBack = { nav.pop() }) } }
-            if (r == Role.ADMIN) MenuButton(t("Защита от проникване", "Intrusion protection")) { go { SecurityScreen(onBack = { nav.pop() }) } }
-            if (r.atLeast(Role.OPERATOR)) MenuButton(t("Мрежа: Tor, Yggdrasil, достъп", "Network: Tor, Yggdrasil, access")) { go { NvrNetworkScreen(onBack = { nav.pop() }) } }
-            if (r == Role.ADMIN) MenuButton(t("Мрежа на устройството (IP, DNS)", "Device network (IP, DNS)")) { go { DeviceNetworkScreen(onBack = { nav.pop() }) } }
-            if (r == Role.ADMIN) MenuButton("RTSP re-stream") { go { RestreamScreen(onBack = { nav.pop() }) } }
-            MenuButton(t("Дата и час", "Date and time")) { go { TimeScreen(onBack = { nav.pop() }) } }
-            if (r.atLeast(Role.OPERATOR)) MenuButton("Watchdog / SD") { go { WatchdogScreen(onBack = { nav.pop() }) } }
-            if (r == Role.ADMIN) MenuButton(t("Одит", "Audit log")) { go { AuditScreen(onBack = { nav.pop() }) } }
-            MenuButton(t("За NVR-а", "About the NVR")) { go { AboutScreen(onBack = { nav.pop() }) } }
+        ListGroup("NVR") {
+            if (r == Role.ADMIN) ListRow(t("Потребители и права", "Users and access"), KI.USERS) { go { UsersScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Защита от проникване", "Intrusion protection"), KI.SHIELD) { go { SecurityScreen(onBack = back) } }
+            if (r.atLeast(Role.OPERATOR)) ListRow(t("Мрежа: Tor, Yggdrasil, достъп", "Network: Tor, Yggdrasil, access"), KI.GLOBE) { go { NvrNetworkScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Мрежа на устройството (IP, DNS)", "Device network (IP, DNS)"), KI.NVR) { go { DeviceNetworkScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow("RTSP re-stream", KI.VIDEO) { go { RestreamScreen(onBack = back) } }
+            ListRow(t("Дата и час", "Date and time"), KI.CLOCK) { go { TimeScreen(onBack = back) } }
+            if (r.atLeast(Role.OPERATOR)) ListRow("Watchdog / SD", KI.REFRESH) { go { WatchdogScreen(onBack = back) } }
+            if (r == Role.ADMIN) ListRow(t("Одит", "Audit log"), KI.INFO) { go { AuditScreen(onBack = back) } }
+            ListRow(t("За NVR-а", "About the NVR"), KI.INFO) { go { AboutScreen(onBack = back) } }
         }
-        Section(t("Телефон", "Phone")) {
-            KV(t("Устройство", "Device"), "${c.device.name} · ${transportLabel(c.transport)}")
-            MenuButton(t("Tor и Yggdrasil на телефона", "Tor and Yggdrasil on this phone")) { go { TransportScreen(onBack = { nav.pop() }) } }
-            MenuButton(t("Приложение (език, тема, заключване)", "App (language, theme, lock)")) { go { AppSettingsScreen(onBack = { nav.pop() }, onTheme = onTheme) } }
-            OutlinedButton(onClick = { Connector.disconnect() }) { Text(t("Смени устройство / изход", "Switch device / sign out")) }
+        ListGroup(t("Моят профил", "My profile")) {
+            ListRow(t("Парола, тема, език, 2FA", "Password, theme, language, 2FA"), KI.PERSON, value = c.me?.user?.username) { go { ProfileScreen(onBack = back) } }
         }
     }
 }
 
 @Composable
-fun MenuButton(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label, modifier = Modifier.fillMaxWidth()) }
-}
+fun MenuButton(label: String, onClick: () -> Unit) = ListRow(label, onClick = onClick)
 
 // ------------------------------------------------------------------------------------------------------ profile
 

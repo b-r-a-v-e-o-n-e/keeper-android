@@ -3,6 +3,30 @@ package bg.keeper.app.devices
 import androidx.activity.compose.BackHandler
 import bg.keeper.app.settings.TransportScreen
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import bg.keeper.app.admin.NvrSettingsScreen
+import bg.keeper.app.live.DeviceLiveScreen
+import bg.keeper.app.net.Thumbs
+import bg.keeper.app.ui.KI
+import bg.keeper.app.ui.KIcon
+import bg.keeper.app.ui.KTopBar
+import bg.keeper.app.ui.StatusPill
+import bg.keeper.app.ui.theme.LocalKeeper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,42 +104,109 @@ fun reasonText(r: FailureReason) = when (r) {
     FailureReason.OTHER -> t("Грешка", "Error")
 }
 
+/** Device list like the reference app: scan + add in the bar, one card per NVR with its last frame. */
 @Composable
 fun DevicesScreen() {
     val nav = LocalNav.current
+    val ctx = LocalContext.current
     val devices by Keeper.devices.list.collectAsState()
+    val active by Connector.active.collectAsState()
     val state by Connector.state.collectAsState()
     var connectTo by remember { mutableStateOf<DeviceProfile?>(null) }
-    Page(t("Устройства", "Devices"), onBack = null, actions = {
-        TextButton(onClick = { nav.push { AppSettingsScreen(onBack = { nav.pop() }) } }) { Text(t("Приложение", "App")) }
-    }) {
-        // Reachable without a connection: Yggdrasil needs peers BEFORE the first connect.
-        OutlinedButton(onClick = { nav.push { TransportScreen(onBack = { nav.pop() }) } }, modifier = Modifier.fillMaxWidth()) {
-            Text(t("Tor и Yggdrasil на телефона (peers, дневник)", "Tor and Yggdrasil on this phone (peers, log)"))
+    var then by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val x = LocalKeeper.current
+
+    fun open(d: DeviceProfile, next: () -> Unit) {
+        if (active?.device?.id == d.id) next() else {
+            then = next; connectTo = d
         }
-        if (devices.isEmpty()) Text(t("Няма добавени NVR устройства.", "No NVR added yet."))
-        devices.sortedByDescending { it.lastSeen ?: 0 }.forEach { d ->
-            Card(Modifier.fillMaxWidth().clickable { connectTo = d }) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(d.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${transportLabel(d.address.transport)} · ${d.address.origin}", style = MaterialTheme.typography.bodySmall)
-                    if (!d.address.transportEncrypted) Badge(t("НЕКРИПТИРАНО (HTTP)", "UNENCRYPTED (HTTP)"), KeeperColors.warn)
-                    d.lastVersion?.let { Text("NVR $it", style = MaterialTheme.typography.bodySmall) }
-                    ButtonRow {
-                        TextButton(onClick = { connectTo = d }) { Text(t("Свържи", "Connect")) }
-                        TextButton(onClick = { nav.push { EditDeviceScreen(d, onBack = { nav.pop() }) } }) { Text(t("Редакция", "Edit")) }
+    }
+
+    androidx.compose.material3.Scaffold(
+        topBar = {
+            KTopBar(
+                "KEEPER",
+                onBack = null,
+                navigation = {
+                    IconButton(onClick = { nav.push { EditDeviceScreen(null, onBack = { nav.pop() }, startScan = true) } }) {
+                        KIcon(KI.QR, MaterialTheme.colorScheme.onSurface, size = 26.dp)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { nav.push { EditDeviceScreen(null, onBack = { nav.pop() }) } }) {
+                        KIcon(KI.ADD, MaterialTheme.colorScheme.onSurface, size = 26.dp)
+                    }
+                },
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { inner ->
+        Column(
+            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (devices.isEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    KIcon(KI.NVR, MaterialTheme.colorScheme.onSurfaceVariant, size = 56.dp)
+                    Text(t("Няма добавени NVR устройства.", "No NVR added yet."))
+                    Button(onClick = { nav.push { EditDeviceScreen(null, onBack = { nav.pop() }, startScan = true) } }) { Text(t("Сканирай QR код", "Scan QR code")) }
+                    TextButton(onClick = { nav.push { EditDeviceScreen(null, onBack = { nav.pop() }) } }) { Text(t("Въведи адрес ръчно", "Enter address manually")) }
+                }
+            }
+            devices.sortedByDescending { it.lastSeen ?: 0 }.forEach { d ->
+                val isActive = active?.device?.id == d.id
+                val thumb = remember(d.id, isActive) {
+                    val f = Thumbs.file(ctx, d.id)
+                    if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() else null
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(x.card).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        KIcon(KI.NVR, x.iconTint, size = 30.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(d.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        IconButton(onClick = { nav.push { EditDeviceScreen(d, onBack = { nav.pop() }) } }) { KIcon(KI.EDIT, x.iconTint, size = 26.dp) }
+                        IconButton(onClick = { open(d) { nav.push { NvrSettingsScreen(onBack = { nav.pop() }) } } }) { KIcon(KI.GEAR, x.iconTint, size = 26.dp) }
+                    }
+                    Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(0.7.dp).background(x.divider))
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.width(160.dp).height(90.dp).clip(RoundedCornerShape(4.dp)).background(KeeperColors.tile)
+                                .clickable { open(d) { nav.push { DeviceLiveScreen(onBack = { nav.pop() }) } } },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (thumb != null) {
+                                androidx.compose.foundation.Image(thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            }
+                            Box(Modifier.size(42.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)).border(1.5.dp, androidx.compose.ui.graphics.Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                KIcon(KI.PLAY, androidx.compose.ui.graphics.Color.White, size = 20.dp)
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (isActive) StatusPill(t("Свързан", "Online"), MaterialTheme.colorScheme.primary)
+                            else StatusPill(transportShort(d.address.transport), MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                            if (!d.address.transportEncrypted) Badge("HTTP", KeeperColors.warn)
+                        }
                     }
                 }
             }
-        }
-        Button(onClick = { nav.push { EditDeviceScreen(null, onBack = { nav.pop() }) } }, modifier = Modifier.fillMaxWidth()) {
-            Text(t("Добави NVR", "Add NVR"))
-        }
-        if (state is ConnectionState.TransportStarting || state is ConnectionState.Authenticating) {
-            Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(); Text("  " + stateText(state)) }
+            if (state is ConnectionState.TransportStarting || state is ConnectionState.Authenticating) {
+                Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(); Text("  " + stateText(state)) }
+            }
         }
     }
-    connectTo?.let { d -> ConnectDialog(d, onDismiss = { connectTo = null }) }
+    connectTo?.let { d ->
+        ConnectDialog(d, onDismiss = { connectTo = null; then = null }, onConnected = {
+            connectTo = null
+            then?.invoke(); then = null
+        })
+    }
+}
+
+fun transportShort(t: Transport) = when (t) {
+    Transport.DIRECT -> "LAN"
+    Transport.TOR -> "Tor"
+    Transport.YGGDRASIL -> "Ygg"
 }
 
 fun stateText(s: ConnectionState): String = when (s) {
@@ -135,7 +226,7 @@ fun stateText(s: ConnectionState): String = when (s) {
 
 /** Password (unless remembered) → connect → optional 2FA code. Never retries a login automatically. */
 @Composable
-fun ConnectDialog(d: DeviceProfile, onDismiss: () -> Unit) {
+fun ConnectDialog(d: DeviceProfile, onDismiss: () -> Unit, onConnected: () -> Unit = onDismiss) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val remembered = remember(d.id) { if (d.rememberPassword) Keeper.secrets.get("pw_${d.id}") else null }
@@ -169,10 +260,12 @@ fun ConnectDialog(d: DeviceProfile, onDismiss: () -> Unit) {
             Button(enabled = !busy, onClick = {
                 busy = true; err = null
                 scope.launch {
+                    // One NVR at a time: leave the previous one first.
+                    Connector.active.value?.let { if (it.device.id != d.id && need2fa == null) Connector.disconnect() }
                     val r = need2fa?.let { Connector.secondFactor(it, code.trim()) } ?: Connector.connect(ctx, d, pw.toCharArray())
                     busy = false
                     when (r) {
-                        is ConnectResult.Ok -> onDismiss()
+                        is ConnectResult.Ok -> onConnected()
                         is ConnectResult.NeedCode -> need2fa = r
                         is ConnectResult.Failed -> {
                             err = reasonText(r.reason) + (r.detail?.let { "\n$it" } ?: "")
@@ -199,7 +292,7 @@ fun ConnectDialog(d: DeviceProfile, onDismiss: () -> Unit) {
 
 /** Add or edit a device: QR scan (address only) or manual entry, credentials, connection test, first-run setup. */
 @Composable
-fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
+fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit, startScan: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf(existing?.address?.origin ?: "") }
@@ -216,7 +309,7 @@ fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
     val nav = LocalNav.current
     bg.keeper.app.ui.SecureScreen()
 
-    var scanning by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(startScan) }
     fun onScanned(text: String) {
         when (val p = NvrAddressParser.parse(text, fromQr = true)) {
             is AddressParseResult.Ok -> {
@@ -310,7 +403,8 @@ fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
                     }
                     when (val r = Connector.connect(ctx, d, pw.toCharArray())) {
                         is ConnectResult.Ok -> {
-                            save(d); info = t("Свързан успешно", "Connected"); busy = false; nav.clear()
+                            save(d); info = t("Свързан успешно", "Connected"); busy = false
+                            nav.clear(); nav.push { DeviceLiveScreen(onBack = { nav.pop() }) }
                         }
                         is ConnectResult.NeedCode -> {
                             save(d); busy = false; info = t("Паролата е вярна; нужен е 2FA код – влезте от списъка", "Password OK; a 2FA code is needed - sign in from the list")
@@ -334,7 +428,7 @@ fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
     }
     if (confirmDelete && existing != null) {
         Confirm(t("Изтриване", "Delete"), t("Да изтрия ли ${existing.name} от телефона? NVR-ът не се променя.", "Delete ${existing.name} from this phone? The NVR is not changed."), onConfirm = {
-            Keeper.devices.remove(existing.id); onBack()
+            Keeper.devices.remove(existing.id); Thumbs.remove(ctx, existing.id); onBack()
         }, onDismiss = { confirmDelete = false })
     }
 }

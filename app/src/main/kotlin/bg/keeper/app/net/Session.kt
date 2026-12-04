@@ -1,6 +1,7 @@
 package bg.keeper.app.net
 
 import android.content.Context
+import okio.buffer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -50,12 +51,22 @@ class Connection(
     val transport: Transport get() = device.address.transport
     val budget: StreamBudget get() = device.liveLimit?.let { StreamBudget.of(transport, it) } ?: StreamBudget.defaultFor(transport)
 
+    /** Bytes received by [mediaClient] (live + playback + export): the "KB/s" line of the live screen. */
+    val mediaRx = java.util.concurrent.atomic.AtomicLong()
+
+    /** Set once a camera snapshot for the device list thumbnail was stored in this session. */
+    @Volatile var thumbSaved = false
+
     /** OkHttp client for media (HLS, recordings, export): adds the session cookie, only for the NVR's own origin. */
     val mediaClient: OkHttpClient = client.newBuilder().addInterceptor { chain ->
         val req = chain.request()
         val sameOrigin = req.url.host.equals(device.address.host, ignoreCase = true) && req.url.port == device.address.port
         val cookie = api.session.cookieHeader()
         chain.proceed(if (sameOrigin && cookie != null) req.newBuilder().header("Cookie", cookie).build() else req)
+    }.addNetworkInterceptor { chain ->
+        val r = chain.proceed(chain.request())
+        val body = r.body ?: return@addNetworkInterceptor r
+        r.newBuilder().body(CountingBody(body, mediaRx)).build()
     }.build()
 
     fun url(path: String) = api.url(path)
@@ -305,5 +316,40 @@ class RangeDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
         response?.close()
         stream = null
         response = null
+    }
+}
+
+
+/** Passes a response body through unchanged while counting the bytes read. */
+private class CountingBody(private val inner: okhttp3.ResponseBody, private val counter: java.util.concurrent.atomic.AtomicLong) : okhttp3.ResponseBody() {
+    private val counted: okio.BufferedSource by lazy {
+        val src = object : okio.ForwardingSource(inner.source()) {
+            override fun read(sink: okio.Buffer, byteCount: Long): Long {
+                val n = super.read(sink, byteCount)
+                if (n > 0) counter.addAndGet(n)
+                return n
+            }
+        }
+        src.buffer()
+    }
+
+    override fun contentType() = inner.contentType()
+    override fun contentLength() = inner.contentLength()
+    override fun source(): okio.BufferedSource = counted
+}
+
+/** Last camera frame of each NVR, kept in the app cache for the device list (never leaves the phone). */
+object Thumbs {
+    fun file(ctx: Context, deviceId: String) = java.io.File(ctx.cacheDir, "thumb_$deviceId.jpg")
+
+    fun save(ctx: Context, deviceId: String, jpeg: ByteArray) {
+        val f = file(ctx, deviceId)
+        val tmp = java.io.File(f.path + ".tmp")
+        tmp.writeBytes(jpeg)
+        tmp.renameTo(f)
+    }
+
+    fun remove(ctx: Context, deviceId: String) {
+        file(ctx, deviceId).delete()
     }
 }

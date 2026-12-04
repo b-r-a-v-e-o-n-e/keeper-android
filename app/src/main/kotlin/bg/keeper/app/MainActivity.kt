@@ -13,14 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -36,19 +29,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import bg.keeper.app.admin.AdminMenu
-import bg.keeper.app.admin.CamerasScreen
 import bg.keeper.app.devices.DevicesScreen
-import bg.keeper.app.home.HomeScreen
-import bg.keeper.app.live.LiveScreen
+import bg.keeper.app.files.FilesScreen
+import bg.keeper.app.settings.ProfileTab
+import bg.keeper.app.ui.KI
+import bg.keeper.app.ui.KIcon
+import bg.keeper.app.ui.theme.LocalKeeper
+import androidx.compose.ui.unit.dp
 import bg.keeper.app.net.Connector
-import bg.keeper.app.playback.PlaybackScreen
 import bg.keeper.app.ui.theme.KeeperTheme
 
 /** Tiny back stack (no navigation library): screens are plain composables. */
@@ -88,9 +81,13 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             var theme by remember { mutableStateOf(Keeper.prefs.theme) }
+            var lang by remember { mutableStateOf(Keeper.prefs.language) }
             KeeperTheme(theme) {
                 CompositionLocalProvider(LocalSecure provides secure) {
-                    if (locked) LockScreen { unlock() } else Root(onTheme = { theme = it })
+                    // key(lang): t() is not state-backed, so a language change rebuilds the UI.
+                    androidx.compose.runtime.key(lang) {
+                        if (locked) LockScreen { unlock() } else Root(onTheme = { theme = it }, onLang = { lang = it })
+                    }
                     var crash by remember { mutableStateOf(CrashLog.pending()) }
                     crash?.let { report -> CrashDialog(report) { CrashLog.clear(); crash = null } }
                 }
@@ -131,36 +128,45 @@ private fun LockScreen(onUnlock: () -> Unit) {
     }
 }
 
-private enum class Tab(val icon: ImageVector) { HOME(Icons.Filled.Home), LIVE(Icons.Filled.PlayArrow), PLAYBACK(Icons.Filled.DateRange), CAMERAS(Icons.AutoMirrored.Filled.List), SETTINGS(Icons.Filled.Settings) }
+private enum class Tab(val icon: KI) { DEVICES(KI.NVR), FILES(KI.FOLDER), PROFILE(KI.PERSON) }
 
 private fun Tab.label() = when (this) {
-    Tab.HOME -> t("Начало", "Home")
-    Tab.LIVE -> t("На живо", "Live")
-    Tab.PLAYBACK -> t("Записи", "Playback")
-    Tab.CAMERAS -> t("Камери", "Cameras")
-    Tab.SETTINGS -> t("Настройки", "Settings")
+    Tab.DEVICES -> t("Устройства", "Devices")
+    Tab.FILES -> t("Файлове", "Files")
+    Tab.PROFILE -> t("Профил", "Profile")
 }
 
+/**
+ * Three tabs like the reference NVR app: Devices (list + open an NVR), Files on the phone, Profile/app settings.
+ * Everything inside an NVR (live, playback, cameras, NVR settings) is pushed on the [Nav] stack without the tab bar.
+ */
 @Composable
-private fun Root(onTheme: (String) -> Unit) {
+private fun Root(onTheme: (String) -> Unit, onLang: (String) -> Unit) {
     val nav = remember { Nav() }
+    var tab by remember { mutableStateOf(Tab.DEVICES) }
+    val x = LocalKeeper.current
     val conn by Connector.active.collectAsState()
-    var tab by remember { mutableStateOf(Tab.HOME) }
+    // Signed out / session lost: leave the NVR screens (they need a connection).
+    androidx.compose.runtime.LaunchedEffect(conn) { if (conn == null) nav.clear() }
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
     CompositionLocalProvider(LocalNav provides nav) {
         val top = nav.stack.lastOrNull()
-        when {
-            top != null -> top()
-            conn == null -> DevicesScreen()
-            else -> Scaffold(
+        if (top != null) {
+            top()
+        } else {
+            Scaffold(
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
                 bottomBar = {
-                    NavigationBar {
+                    NavigationBar(containerColor = x.card) {
                         Tab.entries.forEach { tb ->
+                            val sel = tb == tab
+                            val col = if (sel) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                             NavigationBarItem(
-                                selected = tb == tab,
+                                selected = sel,
                                 onClick = { tab = tb },
-                                icon = { Icon(tb.icon, contentDescription = null) },
-                                label = { Text(tb.label(), maxLines = 1) },
+                                icon = { KIcon(tb.icon, col, size = 26.dp) },
+                                label = { Text(tb.label(), maxLines = 1, color = col) },
+                                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                             )
                         }
                     }
@@ -168,11 +174,9 @@ private fun Root(onTheme: (String) -> Unit) {
             ) { inner ->
                 Box(Modifier.padding(inner)) {
                     when (tab) {
-                        Tab.HOME -> HomeScreen()
-                        Tab.LIVE -> LiveScreen()
-                        Tab.PLAYBACK -> PlaybackScreen()
-                        Tab.CAMERAS -> CamerasScreen(onBack = null)
-                        Tab.SETTINGS -> AdminMenu(onTheme)
+                        Tab.DEVICES -> DevicesScreen()
+                        Tab.FILES -> FilesScreen()
+                        Tab.PROFILE -> ProfileTab(onTheme = onTheme, onLang = onLang)
                     }
                 }
             }

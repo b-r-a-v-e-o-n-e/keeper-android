@@ -44,3 +44,12 @@
 - Tor/Ygg HTTP now goes through our own SOCKS5 client (core/net/Socks5.kt, unit-tested against a local SOCKS server, not yet against real Tor). Tor's SOCKS port has `ExtendedErrors`, so onion failures show as e.g. "onion service descriptor not found".
 - The Tor/Yggdrasil screen was reachable only after a successful connection, so Yggdrasil peers could not be added before the first Ygg connect. It is now on the Devices screen, and a transport failure in "Connect"/"Test connection" offers or opens it.
 - Yggdrasil from the phone: the user's first attempt ended in `SocketTimeoutException: Read timed out` (peers up, browser on another machine reaches the NVR over Ygg). Likely cause, not proven: the first route lookup right after the node starts. Changes: Ygg timeout 30 → 60 s, one automatic retry of the side-effect-free `setup-status` probe over Tor/Ygg, clearer timeout texts, and a "Test path" button per Yggdrasil NVR on the Tor/Yggdrasil screen.
+
+## UI 0.5 (redesign, not run on a phone)
+
+- New navigation (Devices / Files / Profile), device screen, ruler playback and calendar, light/dark palette and code-drawn icons. Not compiled here (no Android SDK) and not run on a phone; the first CI build is the compile check.
+- The calendar marks a day blue when the NVR has recordings for that UTC date (`/recordings?date=`); near midnight the local day can differ. It makes one request per day of the month (one at a time over Tor, four in parallel otherwise).
+- "KB/s" counts all bytes the media client receives for this NVR (live, playback, export), not only the shown camera.
+- "Audio" unmutes only the selected camera; whether a camera sends audio in HLS was not checked.
+- The Files tab lists only files this app created (MediaStore without extra permissions). After a reinstall older files are not listed.
+- Not taken over from the reference app because the NVR has no API for it: talk-back (Talk), recording the live view on the phone (Record), PTZ (Console), camera reboot / factory reset / firmware.

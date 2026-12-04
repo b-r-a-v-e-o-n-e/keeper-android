@@ -11,8 +11,8 @@ android {
         applicationId = "bg.keeper.app" // placeholder - choose the real id before the first Play upload
         minSdk = 26                       // java.time without desugaring, notification channels (docs/architecture.md)
         targetSdk = 36                    // Play requirement since 2026-08-31
-        versionCode = 3
-        versionName = "0.4.1-m4"
+        versionCode = 4
+        versionName = "0.5.0-ui"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -30,7 +30,7 @@ import kotlinx.serialization.json.JsonPrimitive
 private class HomeData(val status: JsonObject, val recorder: JsonObject, val storage: JsonObject, val watchdog: JsonObject?, val cams: JsonObject)
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onBack: () -> Unit) {
     val c = Connector.active.collectAsState().value ?: return
     val role = c.me?.user?.role ?: Role.VIEWER
     val l = rememberLoad { conn ->
@@ -47,7 +47,7 @@ fun HomeScreen() {
             delay(10_000); l.reload()
         }
     }
-    Page(c.device.name, onBack = null, actions = {
+    Page(c.device.name, onBack = onBack, actions = {
         OutlinedButton(onClick = { Connector.disconnect() }) { Text(t("Изход", "Sign out")) }
     }) {
         Section(t("Връзка", "Connection")) {

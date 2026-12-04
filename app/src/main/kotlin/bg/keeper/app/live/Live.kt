@@ -6,6 +6,8 @@ import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,85 +86,29 @@ import kotlin.math.sqrt
 val LAYOUTS = listOf(1, 4, 9, 16, 25, 36)
 
 @Composable
-fun LiveScreen() {
-    val c = Connector.active.collectAsState().value ?: return
-    val nav = LocalNav.current
-    val ctx = LocalContext.current
-    val l = rememberLoad { conn -> Decode.cameras(conn.api.getObject("/cameras")) }
-    var layout by remember { mutableIntStateOf(c.device.liveLayout.takeIf { it in LAYOUTS } ?: 4) }
-    var page by remember { mutableIntStateOf(0) }
-    var focused by remember { mutableStateOf<String?>(null) }
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(15_000); l.reload()
-        }
-    }
-    Page(t("На живо", "Live"), onBack = null) {
-        if (Connector.isMetered(ctx)) Badge(t("Мобилни данни: live видеото харчи трафик", "Metered network: live video uses data"), KeeperColors.warn)
-        if (c.transport == Transport.TOR) Text(t("Tor: по подразбиране 1 поток наведнъж. Включете прекодиране „Лек/Минимален“ за по-гладка картина.", "Tor: 1 stream at a time by default. Enable \"Light/Minimal\" transcoding for smoother video."), style = MaterialTheme.typography.bodySmall)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                Choice(t("Оформление", "Layout"), LAYOUTS.map { it to "$it" }, layout) {
-                    layout = it; page = 0
-                    Keeper.devices.upsert(c.device.copy(liveLayout = it))
-                }
-            }
-        }
-        LoadView(l) { cams ->
-            val pages = maxOf(1, ceil(cams.size / layout.toDouble()).toInt())
-            if (page >= pages) page = 0
-            val visible = cams.drop(page * layout).take(layout)
-            val playing = if (resumed) c.budget.select(visible.filter { it.access && it.enabled }.map { it.id }, focused) else emptySet()
-            if (pages > 1) {
-                ButtonRow {
-                    TextButton(enabled = page > 0, onClick = { page-- }) { Text("◀") }
-                    Text("${page + 1} / $pages")
-                    TextButton(enabled = page < pages - 1, onClick = { page++ }) { Text("▶") }
-                }
-            }
-            val cols = ceil(sqrt(layout.toDouble())).toInt()
-            visible.chunked(cols).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEach { cam ->
-                        Box(Modifier.weight(1f)) {
-                            LiveTile(c, cam, play = cam.id in playing, onClick = {
-                                focused = cam.id
-                                if (cam.access) nav.push { FullscreenLive(cams.filter { it.access }, cam.id, onBack = { nav.pop() }) }
-                            })
-                        }
-                    }
-                    repeat(cols - row.size) { Box(Modifier.weight(1f)) { EmptySlot() } }
-                }
-            }
-            val waiting = visible.count { it.access && it.enabled && it.id !in playing }
-            if (waiting > 0 && resumed) Text(t("$waiting камери чакат (лимит ${c.budget.limit} потока за този транспорт) – докоснете камера", "$waiting cameras paused (limit ${c.budget.limit} streams on this transport) - tap a camera"), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun EmptySlot() {
+fun EmptySlot() {
     TileFrame { Text("NO CONFIGURE", color = Color.Gray) }
 }
 
 @Composable
-private fun TileFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun TileFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(KeeperColors.tile), contentAlignment = Alignment.Center) { content() }
 }
 
 /** Tile states (master prompt §6.3): Live, VIDEO LOST, NO ACCESS, Connecting, Disabled, H.265 without live. */
 @Composable
-fun LiveTile(c: Connection, cam: CameraItem, play: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TileFrame(modifier.clickable(onClick = onClick)) {
+fun LiveTile(c: Connection, cam: CameraItem, play: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, muted: Boolean = true, onDoubleClick: (() -> Unit)? = null) {
+    val tap = Modifier.pointerInput(cam.id, onDoubleClick) {
+        detectTapGestures(onDoubleTap = onDoubleClick?.let { f -> { _: androidx.compose.ui.geometry.Offset -> f() } }, onTap = { onClick() })
+    }
+    TileFrame(modifier.then(tap)) {
         when {
             !cam.access -> Label("NO ACCESS", cam.name)
             !cam.enabled || cam.status?.state == CamState.DISABLED -> Label(t("ИЗКЛЮЧЕНА", "DISABLED"), cam.name)
             cam.status?.state == CamState.OFFLINE || cam.status?.state == CamState.AUTH_FAILED -> Label("VIDEO LOST", cam.name + (cam.status?.error?.let { "\n$it" } ?: ""))
             cam.status?.let { st -> !st.live && st.state in setOf(CamState.STARTING, CamState.CONNECTING) } == true -> Label(t("Свързване…", "Connecting…"), cam.name)
-            !play -> Label("⏸", cam.name)
-            else -> HlsPlayer(c, cam)
+            !play -> Label(t("Лимит на потоците", "Stream limit reached"), cam.name + "\n" + t("докоснете, за да пуснете", "tap to play"))
+            else -> HlsPlayer(c, cam, muted)
         }
     }
 }
@@ -177,7 +123,7 @@ private fun Label(big: String, small: String) {
 
 @OptIn(UnstableApi::class)
 @Composable
-fun HlsPlayer(c: Connection, cam: CameraItem) {
+fun HlsPlayer(c: Connection, cam: CameraItem, muted: Boolean = true) {
     val ctx = LocalContext.current
     var error by remember(cam.id) { mutableStateOf<String?>(null) }
     var unsupported by remember(cam.id) { mutableStateOf(false) }
@@ -212,6 +158,7 @@ fun HlsPlayer(c: Connection, cam: CameraItem) {
             player.release()
         }
     }
+    LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
     LaunchedEffect(retries) {
         if (retries > 0) {
             delay(4_000); player.prepare()
