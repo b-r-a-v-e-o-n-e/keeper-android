@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
@@ -89,6 +91,8 @@ class MainActivity : FragmentActivity() {
             KeeperTheme(theme) {
                 CompositionLocalProvider(LocalSecure provides secure) {
                     if (locked) LockScreen { unlock() } else Root(onTheme = { theme = it })
+                    var crash by remember { mutableStateOf(CrashLog.pending()) }
+                    crash?.let { report -> CrashDialog(report) { CrashLog.clear(); crash = null } }
                 }
             }
         }
@@ -174,4 +178,36 @@ private fun Root(onTheme: (String) -> Unit) {
             }
         }
     }
+}
+
+
+/** Shown once after a crash: the report stays on the phone unless the user copies or shares it. */
+@Composable
+private fun CrashDialog(report: String, onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(t("Приложението се затвори неочаквано", "The app closed unexpectedly")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(t("Отчетът е само на телефона. Копирайте го или го споделете, за да се намери причината.", "The report stays on this phone. Copy or share it so the cause can be found."))
+                Text(report, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, report)
+                ctx.startActivity(android.content.Intent.createChooser(send, "KEEPER crash"))
+            }) { Text(t("Сподели", "Share")) }
+        },
+        dismissButton = {
+            androidx.compose.foundation.layout.Row {
+                androidx.compose.material3.TextButton(onClick = {
+                    ctx.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("KEEPER crash", report))
+                }) { Text(t("Копирай", "Copy")) }
+                androidx.compose.material3.TextButton(onClick = onClose) { Text(t("Изтрий", "Delete")) }
+            }
+        },
+    )
 }

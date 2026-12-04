@@ -98,7 +98,12 @@ object Connector {
         val st = Keeper.stacks.ready(tr, timeout)
         if (st !is StackState.Ready) {
             val reason = if (tr == Transport.TOR) FailureReason.TOR_NOT_READY else FailureReason.YGG_NO_PEERS
-            return@withContext fail(reason, (st as? StackState.Failed)?.reason)
+            val detail = (st as? StackState.Failed)?.reason
+                ?: (st as? StackState.Starting)?.let { s ->
+                    if (tr == Transport.TOR) "bootstrap ${s.torBootstrapPercent ?: 0} %" + (Keeper.stacks.tor.bootstrapSummary?.let { " – $it" } ?: "")
+                    else "peers ${s.yggPeers ?: 0}"
+                }
+            return@withContext fail(reason, detail)
         }
         state.value = ConnectionState.TransportReady(tr)
         val client = ClientFactory.forTransport(tr, st.socks)

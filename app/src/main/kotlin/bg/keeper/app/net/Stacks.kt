@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -56,6 +57,7 @@ class StackManager(private val ctx: Context) {
         val s = of(t)
         if (t != Transport.DIRECT) {
             NetService.start(ctx)
+            if (s.state.value is StackState.Failed) s.stop() // a failed stack is retried from scratch
             s.start()
         }
         return withTimeoutOrNull(timeoutMs) {
@@ -96,10 +98,32 @@ class TorStack(private val ctx: Context) : NetworkStack {
         private set
     @Volatile var bootstrapSummary: String? = null
         private set
+    @Volatile private var lastError: String? = null
+    @Volatile private var eventsHooked = false
+
+    /** Tor's own NOTICE/WARN/ERR lines plus status changes (SafeLogging on: no addresses). Shown on the transport screen. */
+    private val _log = MutableStateFlow<List<String>>(emptyList())
+    val log: StateFlow<List<String>> = _log.asStateFlow()
+
+    private fun log(line: String) {
+        val stamp = java.time.LocalTime.now().withNano(0)
+        _log.update { (it + "$stamp $line").takeLast(80) }
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            lastStatus = intent.getStringExtra(TorService.EXTRA_STATUS) ?: lastStatus
+            when (intent.action) {
+                TorService.ACTION_STATUS -> {
+                    val st = intent.getStringExtra(TorService.EXTRA_STATUS) ?: return
+                    if (st != lastStatus) log("status $st")
+                    lastStatus = st
+                }
+                TorService.ACTION_ERROR -> {
+                    val e = intent.getStringExtra(Intent.EXTRA_TEXT) ?: "?"
+                    lastError = e
+                    log("ERROR $e")
+                }
+            }
         }
     }
 
@@ -107,16 +131,23 @@ class TorStack(private val ctx: Context) : NetworkStack {
     override fun start() {
         if (connection != null) return
         writeTorrc()
+        lastError = null
+        eventsHooked = false
+        lastStatus = "OFF"
+        log("start")
         _state.value = StackState.Starting(torBootstrapPercent = 0)
-        ContextCompat.registerReceiver(ctx, receiver, IntentFilter(TorService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val filter = IntentFilter(TorService.ACTION_STATUS).apply { addAction(TorService.ACTION_ERROR) }
+        ContextCompat.registerReceiver(ctx, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                 service = (binder as TorService.LocalBinder).service
+                log("service bound")
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
                 service = null
+                log("service disconnected")
             }
         }
         connection = conn
@@ -126,14 +157,32 @@ class TorStack(private val ctx: Context) : NetworkStack {
             while (isActive) {
                 val s = service
                 val port = s?.socksPort ?: -1
+                val control = s?.torControlConnection
+                if (control != null && !eventsHooked) {
+                    eventsHooked = true
+                    try {
+                        control.addRawEventListener { keyword, data ->
+                            if (keyword != "CIRC") log("$keyword $data")
+                        }
+                        // CIRC stays subscribed: TorService uses it to announce STATUS_ON.
+                        control.setEvents(listOf("CIRC", "NOTICE", "WARN", "ERR"))
+                    } catch (e: Exception) {
+                        log("events: ${e.message}")
+                    }
+                }
                 val phase = try {
-                    s?.torControlConnection?.getInfo("status/bootstrap-phase")
+                    control?.getInfo("status/bootstrap-phase")
                 } catch (_: Exception) {
                     null
                 }
                 val pct = TorBootstrap.progress(phase)
-                bootstrapSummary = TorBootstrap.summary(phase)
-                _state.value = if (port > 0 && pct == 100) {
+                val summary = TorBootstrap.summary(phase)
+                if (summary != null && summary != bootstrapSummary) log("bootstrap ${pct ?: "?"} % $summary")
+                bootstrapSummary = summary
+                val stopped = lastStatus == "STOPPING" || (lastError != null && pct != 100)
+                _state.value = if (stopped) {
+                    StackState.Failed(t("Tor спря", "Tor stopped") + (lastError?.let { ": $it" } ?: ""))
+                } else if (port > 0 && pct == 100) {
                     StackState.Ready(InetSocketAddress("127.0.0.1", port))
                 } else if (System.currentTimeMillis() - started > 180_000 && pct != 100) {
                     StackState.Failed(t("Tor не успя да се свърже за 3 минути", "Tor did not bootstrap within 3 minutes") + (bootstrapSummary?.let { " ($it)" } ?: ""))

@@ -33,3 +33,10 @@
 - **Пауза на експорта няма**, защото NVR-ът не поддържа Range за експорт. Възможни са само отказ и ново изтегляне.
 - **Yggdrasil multicast (LAN peering) на телефона не е включен**, само ръчни и внесени peers.
 - **Вграденият примерен списък с peers е празен**, защото не хардкодваме „истина“. Потребителят добавя или внася peers.
+
+## Changes after the first test on a phone (M4.1)
+
+- QR scanning now uses an in-app CameraX + ZXing scanner. The old zxing-android-embedded scanner activity closed the app on the user's phone; the cause was not identified (no stack trace). The new scanner has not run on a phone yet.
+- A crash now leaves a local report (`noBackupFilesDir/last_crash.txt`) that is shown once on the next start, with Copy / Share. Nothing is sent automatically.
+- Settings → Transport shows Tor's own log (NOTICE/WARN/ERR, SafeLogging on) and errors from TorService, so a failing Tor start can be diagnosed. Why Tor did not connect on the user's phone is not known yet.
+- Yggdrasil still has no built-in peers by design; the screen now links to the public peer list.

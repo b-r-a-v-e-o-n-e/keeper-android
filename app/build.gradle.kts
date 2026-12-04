@@ -76,7 +76,10 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.ui)
     implementation(libs.biometric)
-    implementation(libs.zxing.embedded)
+    implementation(libs.zxing.embedded) // QR generation (BarcodeEncoder) + ZXing core decoder
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     implementation(libs.tor.android)
     implementation(libs.jtorctl)
     debugImplementation(libs.compose.ui.tooling)

@@ -1,5 +1,6 @@
 package bg.keeper.app.devices
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,8 +53,6 @@ import bg.keeper.core.connection.FailureReason
 import bg.keeper.core.device.DeviceProfile
 import bg.keeper.transport.ClientFactory
 import bg.keeper.transport.OkHttpEngine
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -199,8 +198,8 @@ fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
     val nav = LocalNav.current
     bg.keeper.app.ui.SecureScreen()
 
-    val scanner = androidx.activity.compose.rememberLauncherForActivityResult(ScanContract()) { result ->
-        val text = result.contents ?: return@rememberLauncherForActivityResult
+    var scanning by remember { mutableStateOf(false) }
+    fun onScanned(text: String) {
         when (val p = NvrAddressParser.parse(text, fromQr = true)) {
             is AddressParseResult.Ok -> {
                 url = p.address.origin; err = null
@@ -236,10 +235,18 @@ fun EditDeviceScreen(existing: DeviceProfile?, onBack: () -> Unit) {
         if (!d.rememberPassword) Keeper.secrets.remove("pw_${d.id}")
     }
 
+    if (scanning) {
+        BackHandler { scanning = false }
+        QrScanScreen(
+            prompt = t("Насочете камерата към QR кода от Мрежа → Tor/Yggdrasil в NVR-а", "Point the camera at the QR code from Network → Tor/Yggdrasil on the NVR"),
+            onResult = { scanning = false; onScanned(it) },
+            onBack = { scanning = false },
+        )
+        return
+    }
+
     Page(if (existing == null) t("Нов NVR", "New NVR") else existing.name, onBack = onBack) {
-        OutlinedButton(onClick = {
-            scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setOrientationLocked(false).setPrompt(t("Сканирайте QR кода от Мрежа → Tor/Yggdrasil в NVR-а", "Scan the QR code from Network → Tor/Yggdrasil on the NVR")))
-        }, modifier = Modifier.fillMaxWidth()) { Text(t("Сканирай QR код", "Scan QR code")) }
+        OutlinedButton(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) { Text(t("Сканирай QR код", "Scan QR code")) }
         Field(t("Адрес (IP/име[:порт], .onion или [ygg])", "Address (IP/name[:port], .onion or [ygg])"), url, { url = it })
         val parsed = NvrAddressParser.parse(url, fromQr = false)
         if (parsed is AddressParseResult.Ok) {

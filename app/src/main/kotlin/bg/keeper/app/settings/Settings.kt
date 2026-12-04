@@ -77,6 +77,7 @@ fun TransportScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val torState by Keeper.stacks.tor.state.collectAsState()
     val yggState by Keeper.stacks.ygg.state.collectAsState()
+    val torLog by Keeper.stacks.tor.log.collectAsState()
     val peers = remember { mutableStateListOf<String>().apply { addAll(Keeper.prefs.yggPeers) } }
     var newPeer by remember { mutableStateOf("") }
     var importText by remember { mutableStateOf("") }
@@ -95,9 +96,21 @@ fun TransportScreen(onBack: () -> Unit) {
             KV(t("Състояние", "State"), stackText(torState))
             Keeper.stacks.tor.bootstrapSummary?.let { KV("Bootstrap", it) }
             ButtonRow {
-                Button(onClick = { NetService.start(ctx); Keeper.stacks.tor.start() }) { Text(t("Старт", "Start")) }
+                Button(onClick = {
+                    NetService.start(ctx)
+                    if (torState is StackState.Failed) Keeper.stacks.tor.stop()
+                    Keeper.stacks.tor.start()
+                }) { Text(t("Старт", "Start")) }
                 OutlinedButton(onClick = { Keeper.stacks.tor.stop() }) { Text(t("Стоп", "Stop")) }
                 TextButton(enabled = torState is StackState.Ready, onClick = { Keeper.stacks.tor.newIdentity() }) { Text(t("Нова идентичност", "New identity")) }
+            }
+            if (torLog.isNotEmpty()) {
+                Text(t("Дневник на Tor (без адреси)", "Tor log (no addresses)"), style = MaterialTheme.typography.titleSmall)
+                Text(torLog.takeLast(15).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    ctx.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Tor log", torLog.joinToString("\n")))
+                }) { Text(t("Копирай дневника", "Copy log")) }
             }
             Text(t("Tor е бавен: live по 1 поток, експортите отнемат време. SOCKS слуша само на 127.0.0.1 със случаен порт.", "Tor is slow: one live stream at a time, exports take time. SOCKS listens on 127.0.0.1 with a random port only."), style = MaterialTheme.typography.bodySmall)
         }
@@ -111,13 +124,21 @@ fun TransportScreen(onBack: () -> Unit) {
             }
             live.forEach { p -> KV((p["uri"] as? JsonPrimitive)?.content ?: "?", if ((p["up"] as? JsonPrimitive)?.content == "true") t("свързан", "up") else ((p["last_error"] as? JsonPrimitive)?.content ?: t("не е свързан", "down"))) }
             ButtonRow {
-                Button(onClick = { NetService.start(ctx); Keeper.stacks.ygg.start() }) { Text(t("Старт", "Start")) }
+                Button(onClick = {
+                    NetService.start(ctx)
+                    if (yggState is StackState.Failed) Keeper.stacks.ygg.stop()
+                    Keeper.stacks.ygg.start()
+                }) { Text(t("Старт", "Start")) }
                 OutlinedButton(onClick = { Keeper.stacks.ygg.stop() }) { Text(t("Стоп", "Stop")) }
                 TextButton(onClick = { Keeper.stacks.ygg.rotateKey() }) { Text(t("Нов адрес", "New address")) }
             }
             Text(t("NVR-ът не приема входящи връзки: телефонът и NVR-ът трябва да са свързани към обща Yggdrasil мрежа (публични peers).", "The NVR accepts no inbound peerings: phone and NVR must both be connected to the shared Yggdrasil network (public peers)."), style = MaterialTheme.typography.bodySmall)
             Text("Peers", style = MaterialTheme.typography.titleSmall)
             if (peers.isEmpty()) Badge(t("Няма peers – добавете поне един от публичния списък на Yggdrasil", "No peers - add at least one from the public Yggdrasil list"), KeeperColors.warn)
+            Text(t("Публичният списък показва кои peers са онлайн. Изберете 2–3 близки (напр. Чехия, Германия), копирайте адресите им (tls://…) и ги поставете в „Импорт“ по-долу.", "The public list shows which peers are online. Pick 2-3 nearby ones (e.g. Czechia, Germany), copy their addresses (tls://…) and paste them into \"Import\" below."), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = {
+                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://publicpeers.neilalexander.dev/")))
+            }) { Text(t("Отвори публичния списък (браузър)", "Open the public list (browser)")) }
             peers.toList().forEach { p ->
                 KV(p, results[p]?.let { "$it ms" } ?: if (p in results) t("недостъпен", "unreachable") else "")
                 TextButton(onClick = { peers.remove(p); save() }) { Text(t("Премахни", "Remove")) }

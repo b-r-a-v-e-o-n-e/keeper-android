@@ -26,6 +26,7 @@ import javax.crypto.spec.GCMParameterSpec
 class KeeperApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         Keeper.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(Keeper.CH_NET, "Tor / Yggdrasil", NotificationManager.IMPORTANCE_LOW))
@@ -199,5 +200,43 @@ class AppPrefs(ctx: Context) {
 
     init {
         L.apply(language)
+    }
+}
+
+
+/**
+ * Local crash report: the stack trace of the last crash is written to a private file and shown on the next start,
+ * where the user can copy or share it. Nothing is sent anywhere by the app. Exception texts in this app never
+ * contain passwords, cookies, tokens or keys.
+ */
+object CrashLog {
+    private const val NAME = "last_crash.txt"
+    private lateinit var file: java.io.File
+
+    fun install(app: Application) {
+        file = java.io.File(app.noBackupFilesDir, NAME)
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            try {
+                val version = try {
+                    app.packageManager.getPackageInfo(app.packageName, 0).versionName
+                } catch (_: Exception) {
+                    "?"
+                }
+                file.writeText(
+                    "KEEPER $version · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · " +
+                        "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · ${java.time.ZonedDateTime.now()}\n" +
+                        "thread: ${thread.name}\n\n" + e.stackTraceToString(),
+                )
+            } catch (_: Throwable) {
+            }
+            previous?.uncaughtException(thread, e)
+        }
+    }
+
+    fun pending(): String? = if (::file.isInitialized && file.exists()) file.readText().take(20_000) else null
+
+    fun clear() {
+        if (::file.isInitialized) file.delete()
     }
 }

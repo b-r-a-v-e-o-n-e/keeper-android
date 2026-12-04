@@ -13,6 +13,7 @@ activity-compose = "1.11.0"        # unverified
 lifecycle = "2.9.4"                # unverified
 biometric = "1.1.0"
 zxing-embedded = "4.3.0"
+camerax = "1.6.2"
 jtorctl = "0.4.5.7"
 junit = "4.13.2"
 # Transports (M3/M4) - not wired yet, see docs/transports.md
@@ -34,6 +35,9 @@ lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-com
 lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxing-embedded" }
 tor-android = { module = "info.guardianproject:tor-android", version.ref = "tor-android" }
 jtorctl = { module = "info.guardianproject:jtorctl", version.ref = "jtorctl" }
