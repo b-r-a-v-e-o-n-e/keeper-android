@@ -143,6 +143,11 @@ object Decode {
         )
     }
 
+    /** The full editable camera object (CameraView) of one camera from `GET /cameras`, for a PUT round trip. */
+    fun rawCamera(list: JsonObject, id: String): JsonObject? = list.arr("cameras")
+        .mapNotNull { (it as? JsonObject)?.takeIf { item -> item.bool("access") == true }?.obj("camera") }
+        .firstOrNull { it.str("id") == id }
+
     fun cameras(o: JsonObject): List<CameraItem> = o.arr("cameras").mapNotNull { (it as? JsonObject)?.let(::cameraItem) }
 
     fun segments(o: JsonObject): List<Segment> = o.arr("segments").mapNotNull { e ->

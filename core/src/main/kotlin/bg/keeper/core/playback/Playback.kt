@@ -50,6 +50,24 @@ object DayMapping {
     }
 }
 
+/**
+ * Motion activity for an arbitrary window (a local day spans 2-3 UTC days, each with its own 2880-bucket array).
+ * Returns (unix second at bucket start, value) for every known bucket inside [from, to).
+ */
+object ActivityWindow {
+    fun points(byUtcDay: Map<String, List<Int?>>, from: Long, to: Long): List<Pair<Long, Int>> {
+        val out = ArrayList<Pair<Long, Int>>()
+        for ((day, values) in byUtcDay) {
+            val dayStart = java.time.LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toEpochSecond()
+            values.forEachIndexed { i, v ->
+                val t = dayStart + i.toLong() * ActivitySeries.STEP_SECS
+                if (v != null && t + ActivitySeries.STEP_SECS > from && t < to) out += t to v
+            }
+        }
+        return out.sortedBy { it.first }
+    }
+}
+
 /** Recorded coverage of a window, for the "General" lane of the timeline. Overlapping segments are merged. */
 object Coverage {
     fun intervals(segments: List<Segment>, from: Long, to: Long): List<LongRange> {

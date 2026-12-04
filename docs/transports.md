@@ -1,6 +1,9 @@
-# Транспорти: Tor и Yggdrasil (проучване за M3/M4, нищо не е вградено в M0)
+# Транспорти: Tor и Yggdrasil
 
-> Статус: **непроверено**. В M0 само DIRECT има код (`:transport`). Следното е план и проучване към 2026-12-03, а не резултат от изпълнение.
+> Статус към M4: **кодът е написан, но не е компилиран и не е тестван срещу NVR** (вж. `not-verified.md`).
+> * Tor: `app/.../net/Stacks.kt` (`TorStack`), библиотека `info.guardianproject:tor-android` + `jtorctl`. Собственият torrc задава `SocksPort 127.0.0.1:auto`. „Готов“ означава SOCKS порт и bootstrap 100 %.
+> * Yggdrasil: `yggmobile/yggmobile.go` (yggdrasil-go core + yggstack netstack + go-socks5 на 127.0.0.1:0). SOCKS-ът пропуска само CONNECT към 200::/7 и резолвира само IP литерали. `YggStack` в Kotlin счита възела за „готов“ при отворен SOCKS порт и поне 1 свързан peer.
+> * И двата стека работят в foreground услуга (`NetService`, тип `specialUse`) с действие „Спри“.
 
 ## Изисквания от страна на NVR-а (от кода на v0.6, вж. api-contract §1, §8)
 * Tor: onion v3, virtual port по подразбиране 17080. Всички Tor клиенти се виждат като `fd00:7472::1`, затова банът за налучкване важи за всички тях наведнъж.

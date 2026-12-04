@@ -1,79 +1,176 @@
 package bg.keeper.app
 
-import android.app.Application
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.annotation.StringRes
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import bg.keeper.app.admin.AdminMenu
+import bg.keeper.app.admin.CamerasScreen
+import bg.keeper.app.devices.DevicesScreen
+import bg.keeper.app.home.HomeScreen
+import bg.keeper.app.live.LiveScreen
+import bg.keeper.app.net.Connector
+import bg.keeper.app.playback.PlaybackScreen
 import bg.keeper.app.ui.theme.KeeperTheme
 
-class KeeperApp : Application()
+/** Tiny back stack (no navigation library): screens are plain composables. */
+class Nav {
+    val stack = mutableStateListOf<@Composable () -> Unit>()
+    fun push(screen: @Composable () -> Unit) {
+        stack.add(screen)
+    }
 
-/** M0 shell: one-row bottom navigation (Home, Live, Playback, Cameras, Settings). Screens are filled from M1 on. */
-class MainActivity : ComponentActivity() {
+    fun pop(): Boolean = if (stack.isNotEmpty()) {
+        stack.removeAt(stack.lastIndex); true
+    } else false
+
+    fun clear() = stack.clear()
+}
+
+val LocalNav = staticCompositionLocalOf { Nav() }
+
+/** Screens that show passwords, 2FA secrets or recovery codes call this (FLAG_SECURE: no screenshots / recents preview). */
+val LocalSecure = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
+class MainActivity : FragmentActivity() {
+    private var locked by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeeperTheme { KeeperShell() } }
+        locked = Keeper.prefs.appLock
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                if (Keeper.prefs.appLock) locked = true
+                if (!Keeper.prefs.keepTransportInBackground && Connector.active.value == null) Keeper.stacks.stopRemote()
+            }
+        })
+        val secure: (Boolean) -> Unit = { on ->
+            if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        setContent {
+            var theme by remember { mutableStateOf(Keeper.prefs.theme) }
+            KeeperTheme(theme) {
+                CompositionLocalProvider(LocalSecure provides secure) {
+                    if (locked) LockScreen { unlock() } else Root(onTheme = { theme = it })
+                }
+            }
+        }
+        if (locked) unlock()
+    }
+
+    private fun unlock() {
+        val bm = BiometricManager.from(this)
+        val auth = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (bm.canAuthenticate(auth) != BiometricManager.BIOMETRIC_SUCCESS) {
+            locked = false // no lock method on the phone: the setting cannot be honoured, the settings screen says so
+            return
+        }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                locked = false
+            }
+        })
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("KEEPER")
+                .setSubtitle(t("Отключване", "Unlock"))
+                .setAllowedAuthenticators(auth)
+                .build(),
+        )
     }
 }
 
-private enum class Tab(@StringRes val label: Int, val icon: ImageVector, val milestone: String) {
-    HOME(R.string.tab_home, Icons.Filled.Home, "M1"),
-    LIVE(R.string.tab_live, Icons.Filled.PlayArrow, "M1"),
-    PLAYBACK(R.string.tab_playback, Icons.Filled.DateRange, "M1"),
-    CAMERAS(R.string.tab_cameras, Icons.Filled.List, "M2"),
-    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, "M2"),
+@Composable
+private fun LockScreen(onUnlock: () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("KEEPER")
+            Button(onClick = onUnlock) { Text(t("Отключи", "Unlock")) }
+        }
+    }
+}
+
+private enum class Tab(val icon: ImageVector) { HOME(Icons.Filled.Home), LIVE(Icons.Filled.PlayArrow), PLAYBACK(Icons.Filled.DateRange), CAMERAS(Icons.AutoMirrored.Filled.List), SETTINGS(Icons.Filled.Settings) }
+
+private fun Tab.label() = when (this) {
+    Tab.HOME -> t("Начало", "Home")
+    Tab.LIVE -> t("На живо", "Live")
+    Tab.PLAYBACK -> t("Записи", "Playback")
+    Tab.CAMERAS -> t("Камери", "Cameras")
+    Tab.SETTINGS -> t("Настройки", "Settings")
 }
 
 @Composable
-private fun KeeperShell() {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = t == tab,
-                        onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(stringResource(t.label)) },
-                    )
+private fun Root(onTheme: (String) -> Unit) {
+    val nav = remember { Nav() }
+    val conn by Connector.active.collectAsState()
+    var tab by remember { mutableStateOf(Tab.HOME) }
+    BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
+    CompositionLocalProvider(LocalNav provides nav) {
+        val top = nav.stack.lastOrNull()
+        when {
+            top != null -> top()
+            conn == null -> DevicesScreen()
+            else -> Scaffold(
+                bottomBar = {
+                    NavigationBar {
+                        Tab.entries.forEach { tb ->
+                            NavigationBarItem(
+                                selected = tb == tab,
+                                onClick = { tab = tb },
+                                icon = { Icon(tb.icon, contentDescription = null) },
+                                label = { Text(tb.label(), maxLines = 1) },
+                            )
+                        }
+                    }
+                },
+            ) { inner ->
+                Box(Modifier.padding(inner)) {
+                    when (tab) {
+                        Tab.HOME -> HomeScreen()
+                        Tab.LIVE -> LiveScreen()
+                        Tab.PLAYBACK -> PlaybackScreen()
+                        Tab.CAMERAS -> CamerasScreen(onBack = null)
+                        Tab.SETTINGS -> AdminMenu(onTheme)
+                    }
                 }
-            }
-        },
-    ) { inner ->
-        Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                Text(stringResource(R.string.m0_banner), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.m0_placeholder, tab.milestone), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

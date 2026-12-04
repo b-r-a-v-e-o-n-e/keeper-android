@@ -1,77 +1,53 @@
-# KEEPER for Android: milestone M0
+# KEEPER for Android: milestones M1–M4
 
-Native Android client (Kotlin, Jetpack Compose) for the KEEPER NVR v0.6. This repository is at **M0 (foundation)**:
-- The NVR's REST API contract was extracted from its source code and checked against a running NVR.
-- A platform-independent core is implemented and tested.
-- The Android project skeleton is in place.
+Native Android client (Kotlin, Jetpack Compose) for the KEEPER NVR v0.6. It is a **client**: it talks to an existing NVR over its REST API and needs no changes on the NVR side.
 
-The app talks to the NVR over its REST API only. It needs no changes on the NVR side.
+## What the app does
+
+| Area | Content |
+|---|---|
+| **Devices (M1)** | Several NVRs. Add one by QR scan (address only) or manually (IP/name, `.onion`, `[ygg]`), with a connection test that gives a concrete reason when it fails. The first-run admin wizard works over LAN only. "Remember password" is off by default; when on, the password is encrypted with the Android Keystore. |
+| **Sign-in (M1)** | Password + 2FA (TOTP or recovery code). The session cookie lives in memory only. The CSRF token is refreshed automatically. There is never an automatic retry after a wrong password or a ban. |
+| **Home (M1)** | CPU, memory, temperature, uptime, cameras online/recording, write target, SD warnings, recorder gaps, watchdog. |
+| **Live (M1)** | Layouts 1/4/9/16/25/36 with pages. Media3 HLS through the transport. Stream limits per transport (Tor 1, Yggdrasil 4, LAN 16, configurable). Tiles show NO ACCESS / VIDEO LOST / DISABLED / connecting. H.265 is tried first; on a decoder error the tile offers H.264 transcoding (admin). Full screen with swipe, "save frame" to the gallery. |
+| **Playback (M1)** | Local day ↔ UTC days, segments crossing midnight. Timeline (24/12/6/1 h, pan, tap to play) with coverage and motion activity. Speeds 0.5–8×, previous/next segment, automatic continuation. Recordings are read through a DataSource that follows the NVR's 32 MiB-per-answer limit. |
+| **Export (M1)** | Start/end marks, plan with gaps and size, then a foreground download into Movies/KEEPER with progress and cancel. |
+| **Administration (M2)** | Cameras: stream, test, ONVIF discover/probe, recording mode, weekly 7×48 schedule editor, motion sliders, zones drawn on a snapshot, live meter, transcoding profiles. Storage: all protocols, SFTP host-key confirmation, test, browse. Users: roles, camera access, 2FA reset, sessions. Intrusion: bans, policy, lists. Profile: password, theme/language, 2FA setup with QR and an "open in authenticator" button; recovery codes are shown once, with screenshots blocked. Time, watchdog/SD, audit, about. NVR network: Tor/Yggdrasil state, QR, share, rotation, peers, access policy, identity backup/restore. RTSP re-stream. Device IP settings with the 60 s confirm/rollback flow (confirm goes through the new address). |
+| **Tor (M3)** | Embedded Guardian Project tor-android, no Orbot. SOCKS on 127.0.0.1 with a random port, `.onion` resolved by Tor, bootstrap %, "new identity". |
+| **Yggdrasil (M4)** | Embedded node, no VpnService, no TUN, no root: yggdrasil-go + yggstack's gVisor netstack + SOCKS5 on loopback, built as an AAR with gomobile (`yggmobile/`). The phone's peers are managed in the app (add / import / TCP test / keep the 3 fastest). The key is stored in the Keystore box, which gives a stable address. |
+| **App** | BG/EN (system language or manual), theme, biometric/PIN app lock, foreground services with a Stop action, no telemetry, backups disabled. |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `docs/api-contract.md` | **The contract with the NVR**: every endpoint, field and error code, plus 15 points where the code differs from the original spec (written in Bulgarian) |
-| `docs/contract-samples/pinvr-0.6.0-lan.json` | Real responses of `pinvr 0.6.0`, secrets removed |
-| `core/` | Pure Kotlin/JVM: `KeeperApi` (login, 2FA, CSRF, silent re-login rules, error mapping), QR/address parser, models, UTC↔local day mapping, 7×48 weekly schedule, 32 MiB range chunking, per-transport stream limits, export helpers |
-| `core/src/contractTest` | Tests that run against a live NVR |
-| `transport/` | OkHttp engine per transport (DIRECT now; Tor in M3, Yggdrasil in M4) |
-| `app/` | Compose shell with bottom navigation, KEEPER theme, BG/EN strings, `allowBackup=false`, network security config |
-| `scripts/contract-test.sh`, `scripts/nvr-fixture.py` | Start a throw-away `pinvr` + camera simulator and run the contract tests |
-| `tools/probe.py` | The script used to verify the API contract |
-| `tools/jvm-core-check.sh` | Compiles and tests `:core` without Gradle (for environments without Maven access) |
-| `docs/architecture.md`, `docs/transports.md`, `docs/not-verified.md` | Design notes, Tor/Yggdrasil plan, honest list of what is not verified |
+| `core/` | Pure Kotlin/JVM: API client, address/QR parser, models, playback/schedule/media logic, peers, device profiles. Unit tests plus contract tests against a live NVR |
+| `transport/` | OkHttp client per transport (no cookie jar, no redirects, SOCKS for Tor/Ygg, no local DNS) |
+| `app/` | Compose UI, embedded Tor/Yggdrasil stacks, foreground services |
+| `yggmobile/` | Go package for the embedded Yggdrasil node (gomobile → `app/libs/yggmobile.aar`) |
+| `docs/api-contract.md` | The NVR's REST contract as verified against pinvr 0.6.0 (Bulgarian) |
+| `docs/not-verified.md` | What has and has not been verified (Bulgarian) |
+| `scripts/` | `build-yggmobile.sh`, `contract-test.sh`, `nvr-fixture.py` |
 
 ## Building
 
 ### GitHub Actions
-Push the repository. `.github/workflows/main.yml` runs on every push and can also be started by hand (**Actions → main → Run workflow**). It does the following:
-1. It runs the core unit tests (`:core:test`).
-2. It builds the debug APK (`:app:assembleDebug`).
-3. It uploads the per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with their SHA-256 as the artifact **`keeper-debug-apk`**.
+`.github/workflows/main.yml` runs these steps:
+1. It builds `yggmobile.aar` (Go 1.26 + gomobile + the runner's NDK).
+2. It runs the core tests.
+3. It builds the debug APKs: one per ABI plus a universal one.
 
-The test reports are uploaded as the artifact `test-reports`. Ktlint runs as a separate, non-blocking job.
+The APKs and their SHA-256 are uploaded as the artifact `keeper-debug-apk`.
 
 ### Locally
 ```bash
-./gradlew :core:test                        # unit tests (wrapper → Gradle 9.4.1, JDK 17)
-./gradlew :app:assembleDebug                # needs the Android SDK; AGP downloads platform 37
-scripts/contract-test.sh /path/to/pinvr     # builds pinvr v0.6 from source and runs the contract tests (needs Rust, ffmpeg, python3)
+scripts/build-yggmobile.sh      # needs Go >= 1.26, Android SDK + NDK
+./gradlew :core:test :app:assembleDebug
 ```
+The app module refuses to configure without `app/libs/yggmobile.aar` and prints how to build it.
 
-### Contract tests in CI (optional)
-The `contract` job runs only when the NVR source is available to the workflow. To enable it:
-1. Set the repository variable `KEEPER_NVR_REPO` to `owner/repo` of the NVR source repository.
-2. If that repository is private, also set the secret `KEEPER_NVR_TOKEN`.
-
-The job expects `Cargo.toml` at the root of that repository. If the source lives in a `pinvr/` subfolder, change the last line of `main.yml` to `scripts/contract-test.sh nvr/pinvr`.
-
-⚠️ The `dist/pinvr-x86_64` binary shipped in the NVR source archive is **v0.3.0**, not v0.6. `contract-test.sh` refuses it. Use a binary built from source.
-
-## Toolchain
-
-| Component | Version |
-|---|---|
-| Gradle | 9.4.1 |
-| Android Gradle Plugin | 9.2.1 (built-in Kotlin) |
-| Kotlin | 2.3.20 |
-| Compose BOM | 2026.08.00 |
-| Media3 | 1.9.0 |
-| OkHttp | 5.4.0 |
-| minSdk / targetSdk / compileSdk | 26 / 36 / 37 |
-
-Versions marked `unverified` in `gradle/libs.versions.toml` were not looked up. If the first sync fails, update them to the current stable releases.
-
-## Honest status
-See `docs/not-verified.md`. In short:
-- **Verified:** `:core` compiles and passes 49/49 tests, 6 of them against a live NVR. The API contract was verified over LAN with 74/74 checks.
-- **Not verified yet:** the Android modules and the Gradle build have never been run. The first GitHub Actions run is their first real check.
-- **Not started:** Tor and Yggdrasil have no code yet. They are planned for M3 and M4.
-
-## Roadmap
-- **M1:** device profiles, manual + QR pairing, login/2FA, Home, Live, Playback, snapshots.
-- **M2:** full administration: cameras, storage, users, system.
-- **M3:** embedded Tor.
-- **M4:** embedded Yggdrasil without a VPN.
-- **M5:** network settings with confirm/rollback, re-stream, identity backup.
-- **M6:** release build.
+## Status
+See `docs/not-verified.md`.
+- **Verified here:** the core logic (Kotlin 2.0.21, 50 tests) and the NVR contract (LAN).
+- **Not compiled here:** the Android and Go code. The CI build is its first compilation. Expect a few compile fixes in the first round.
+- **Untested:** Tor and Yggdrasil against a real NVR. A manual test plan is in `docs/transports.md`.

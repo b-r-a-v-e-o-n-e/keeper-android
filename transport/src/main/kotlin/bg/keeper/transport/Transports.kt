@@ -57,7 +57,10 @@ object ClientFactory {
             require(socks.address?.isLoopbackAddress == true) { "SOCKS endpoint must be loopback" }
             // Proxy.Type.SOCKS with an unresolved target host → OkHttp sends the name to the proxy (socks5h behaviour).
             b.proxy(Proxy(Proxy.Type.SOCKS, socks))
-            b.dns { host -> throw java.net.UnknownHostException("no local DNS for $host over $transport") }
+            b.dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String): List<java.net.InetAddress> =
+                    throw java.net.UnknownHostException("no local DNS for $hostname over $transport")
+            })
         }
         return b.build()
     }

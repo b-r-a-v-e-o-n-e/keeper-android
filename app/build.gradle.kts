@@ -9,10 +9,10 @@ android {
 
     defaultConfig {
         applicationId = "bg.keeper.app" // placeholder - choose the real id before the first Play upload
-        minSdk = 26                       // java.time without desugaring, notification channels, adaptive icons (docs/architecture.md)
-        targetSdk = 36                    // Play requirement since 2026-08-31; raise to 37 after testing on Android 17
-        versionCode = 1
-        versionName = "0.0.1-m0"
+        minSdk = 26                       // java.time without desugaring, notification channels (docs/architecture.md)
+        targetSdk = 36                    // Play requirement since 2026-08-31
+        versionCode = 2
+        versionName = "0.4.0-m4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -24,13 +24,13 @@ android {
         }
     }
 
-    // Tor (M3) and the Go Yggdrasil node (M4) ship native code per ABI: split so each phone downloads only its own.
+    // Tor and the Go Yggdrasil node ship native code per ABI: split so each phone downloads only its own.
     splits {
         abi {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
 
@@ -39,10 +39,20 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    packaging {
+        jniLibs { useLegacyPackaging = true } // tor-android executes libtor.so from the extracted native lib dir
+    }
+}
+
+// Embedded Yggdrasil node, built from ../yggmobile with gomobile (scripts/build-yggmobile.sh, done by CI).
+val yggAar = rootProject.file("app/libs/yggmobile.aar")
+if (!yggAar.exists()) {
+    throw GradleException("app/libs/yggmobile.aar is missing: run scripts/build-yggmobile.sh (needs Go + Android NDK) - see README")
 }
 
 dependencies {
     implementation(project(":transport"))
+    implementation(files(yggAar))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
@@ -51,11 +61,15 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.navigation.compose)
-    // M1: Live / Playback
+    implementation(libs.lifecycle.process)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.datasource.okhttp)
+    implementation(libs.media3.ui)
+    implementation(libs.biometric)
+    implementation(libs.zxing.embedded)
+    implementation(libs.tor.android)
+    implementation(libs.jtorctl)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))

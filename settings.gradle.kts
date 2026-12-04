@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Guardian Project repo: fallback for tor-android/jtorctl versions not on Maven Central
+        maven("https://raw.githubusercontent.com/guardianproject/gpmaven/master") {
+            content { includeGroup("info.guardianproject") }
+        }
     }
 }
 
