@@ -194,8 +194,10 @@ class AppPrefs(ctx: Context) {
         set(v) { sp.edit().putString("last_device", v).apply() }
 
     /** Yggdrasil peers of the PHONE's node (not the NVR's), one URI per entry. */
+    /** Until the user edits the list, the built-in [bg.keeper.core.net.Peers.DEFAULTS]; an emptied list stays empty. */
     var yggPeers: List<String>
-        get() = sp.getString("ygg_peers", "")!!.split('\n').filter { it.isNotBlank() }
+        get() = if (!sp.contains("ygg_peers")) bg.keeper.core.net.Peers.DEFAULTS
+        else sp.getString("ygg_peers", "")!!.split('\n').filter { it.isNotBlank() }
         set(v) { sp.edit().putString("ygg_peers", v.joinToString("\n")).apply() }
 
     init {

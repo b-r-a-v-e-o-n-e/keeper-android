@@ -14,6 +14,24 @@ object Peers {
      */
     val EXAMPLES: List<String> = emptyList()
 
+    /**
+     * Peers the app starts with until the user changes the list (chosen by the project owner, 2026-12-04, from the
+     * public peer list). Their reachability is not assumed: the transport screen tests them; any can be removed.
+     */
+    val DEFAULTS: List<String> = listOf(
+        "tcp://y.zbin.eu:7743",
+        "quic://ygg-ke.8px.sk:4321",
+        "tls://ygg-ke.8px.sk:4321",
+        "tls://waw01.yggdrasil.hosted-by.skhron.eu:8884?key=030602cee88a761c68f5f14e1dad430f25238a703b69dc382321a38f833035b0",
+        "tcp://waw01.yggdrasil.hosted-by.skhron.eu:8883?key=030602cee88a761c68f5f14e1dad430f25238a703b69dc382321a38f833035b0",
+        "tcp://vpn.itrus.su:7991",
+        "tls://vpn.itrus.su:7992",
+        "tls://ygg1.mk16.de:1338?key=0000000087ee9949eeab56bd430ee8f324cad55abf3993ed9b9be63ce693e18a",
+        "tcp://ygg1.mk16.de:1337?key=0000000087ee9949eeab56bd430ee8f324cad55abf3993ed9b9be63ce693e18a",
+        "tls://37.205.14.171:993?key=0009e16b9e3afe7b13c3612560410434d3dfc70c8a8a0a63e51e0470cb8124f6",
+        "tls://[2a03:3b40:fe:ab::1]:993?key=0009e16b9e3afe7b13c3612560410434d3dfc70c8a8a0a63e51e0470cb8124f6",
+    )
+
     fun isValid(u: String): Boolean {
         if (u.length > MAX_LEN || u.any { it.isISOControl() || it.isWhitespace() }) return false
         val sep = u.indexOf("://")

@@ -163,6 +163,10 @@ fun TransportScreen(onBack: () -> Unit) {
                     }
                 }) { Text(t("Остави 3-те най-бързи", "Keep the 3 fastest")) }
             }
+            TextButton(onClick = {
+                val merged = Peers.merge(peers.toList(), Peers.DEFAULTS)
+                peers.clear(); peers.addAll(merged); save()
+            }) { Text(t("Добави стандартните peers", "Add the built-in peers")) }
             Text(t("QUIC peers не могат да се тестват с TCP.", "QUIC peers cannot be tested with TCP."), style = MaterialTheme.typography.bodySmall)
             // Path test: raw TCP through the embedded node to each Yggdrasil NVR (no HTTP, no login).
             val yggDevices = Keeper.devices.list.collectAsState().value.filter { it.address.transport == bg.keeper.core.address.Transport.YGGDRASIL }
