@@ -113,7 +113,14 @@ object Connector {
         val api = KeeperApi(device.address, OkHttpEngine(client), remembered = remembered)
         state.value = ConnectionState.Authenticating
         try {
-            api.setupStatus()
+            try {
+                api.setupStatus()
+            } catch (e: ApiException) {
+                // Right after Tor/Yggdrasil start the first route to the NVR is often not found in time.
+                // setup-status is a GET without side effects, so one more try is safe; login is never retried.
+                if (tr == Transport.DIRECT || e.failure !is ApiFailure.Unreachable) throw e
+                api.setupStatus()
+            }
             when (val out = api.login(device.username, password)) {
                 is LoginOutcome.SignedIn -> finish(device, client, api)
                 is LoginOutcome.NeedSecondFactor -> {

@@ -37,13 +37,13 @@ interface NetworkStack {
  *  * no cookie jar: the NVR session cookie lives in core's SessionState and is added per request;
  *  * no redirects (a KEEPER NVR never redirects; following one could leak the cookie to another host);
  *  * Tor/Ygg: our SOCKS5 client to the embedded stack, hostname passed unresolved - the system DNS never sees .onion;
- *  * per-transport timeouts: DIRECT ~10 s, Yggdrasil ~30 s, Tor ~60 s.
+ *  * per-transport timeouts: DIRECT ~10 s, Yggdrasil ~60 s (first route lookup after start can be slow), Tor ~60 s.
  */
 object ClientFactory {
     fun forTransport(transport: Transport, socks: InetSocketAddress?): OkHttpClient {
         val connectSecs = when (transport) {
             Transport.DIRECT -> 10L
-            Transport.YGGDRASIL -> 30L
+            Transport.YGGDRASIL -> 60L
             Transport.TOR -> 60L
         }
         val b = OkHttpClient.Builder()

@@ -85,7 +85,11 @@ class Socks5Socket(private val proxy: InetSocketAddress) : Socket() {
         val inp = getInputStream()
         out.write(byteArrayOf(5, 1, 0)) // version 5, one method: no authentication
         out.flush()
-        val m = inp.readExactly(2)
+        val m = try {
+            inp.readExactly(2)
+        } catch (e: java.net.SocketTimeoutException) {
+            throw java.net.SocketTimeoutException("the embedded Tor/Yggdrasil SOCKS listener did not answer")
+        }
         if (m[0] != 5.toByte() || m[1] != 0.toByte()) throw IOException("SOCKS proxy refused (method ${m[1].toInt() and 0xff})")
 
         val req = java.io.ByteArrayOutputStream()
@@ -105,7 +109,14 @@ class Socks5Socket(private val proxy: InetSocketAddress) : Socket() {
         out.write(req.toByteArray())
         out.flush()
 
-        val head = inp.readExactly(4)
+        val started = System.nanoTime()
+        val head = try {
+            inp.readExactly(4)
+        } catch (e: java.net.SocketTimeoutException) {
+            // The proxy accepted the request but could not open the path to the NVR in time.
+            val secs = (System.nanoTime() - started) / 1_000_000_000
+            throw java.net.SocketTimeoutException("no path to the NVR within $secs s (Tor/Yggdrasil route not found yet)")
+        }
         if (head[0] != 5.toByte()) throw IOException("not a SOCKS5 reply")
         val rep = head[1].toInt() and 0xff
         if (rep != 0) throw IOException("SOCKS: " + Socks5SocketFactory.replyText(rep))

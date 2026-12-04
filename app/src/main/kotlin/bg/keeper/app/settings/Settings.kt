@@ -164,6 +164,21 @@ fun TransportScreen(onBack: () -> Unit) {
                 }) { Text(t("Остави 3-те най-бързи", "Keep the 3 fastest")) }
             }
             Text(t("QUIC peers не могат да се тестват с TCP.", "QUIC peers cannot be tested with TCP."), style = MaterialTheme.typography.bodySmall)
+            // Path test: raw TCP through the embedded node to each Yggdrasil NVR (no HTTP, no login).
+            val yggDevices = Keeper.devices.list.collectAsState().value.filter { it.address.transport == bg.keeper.core.address.Transport.YGGDRASIL }
+            if (yggDevices.isNotEmpty()) {
+                Text(t("Път до NVR", "Path to the NVR"), style = MaterialTheme.typography.titleSmall)
+                yggDevices.forEach { d ->
+                    var result by remember(d.id) { mutableStateOf<String?>(null) }
+                    KV(d.name, result ?: "")
+                    TextButton(enabled = yggState is StackState.Ready && result != "…", onClick = {
+                        result = "…"
+                        scope.launch {
+                            result = withContext(Dispatchers.IO) { pathTest(d.address.host, d.address.port) }
+                        }
+                    }) { Text(t("Тест на пътя (до 90 s)", "Test path (up to 90 s)")) }
+                }
+            }
         }
     }
 }
@@ -184,5 +199,20 @@ private fun tcpLatency(uri: String): Long? {
         (System.nanoTime() - t0) / 1_000_000
     } catch (_: Exception) {
         null
+    }
+}
+
+
+/** TCP connect to the NVR through the running Yggdrasil node; reports the time or the reason. */
+private fun pathTest(host: String, port: Int): String {
+    val socks = (Keeper.stacks.ygg.state.value as? StackState.Ready)?.socks ?: return t("Yggdrasil не е готов", "Yggdrasil is not ready")
+    val t0 = System.nanoTime()
+    return try {
+        bg.keeper.core.net.Socks5SocketFactory(socks).createSocket().use {
+            it.connect(InetSocketAddress(java.net.InetAddress.getByName(host.trim('[', ']')), port), 90_000)
+        }
+        t("отговаря", "answers") + " · ${(System.nanoTime() - t0) / 1_000_000} ms"
+    } catch (e: Exception) {
+        t("няма път", "no path") + ": ${e.message ?: e.javaClass.simpleName}"
     }
 }
